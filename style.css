@@ -148,6 +148,10 @@ h1 {
   animation: heart-glow 2.6s ease-in-out infinite;
 }
 
+.hud.is-paused .life-heart {
+  animation-play-state: paused;
+}
+
 .life-heart:nth-child(2) {
   animation-delay: 180ms;
 }
@@ -894,6 +898,12 @@ h1 {
 .training-panel.is-paused .measurement-result,
 .training-panel.is-paused .training-feedback,
 .training-panel.is-paused #measuredWidth {
+  animation-play-state: paused;
+}
+
+.training-panel.is-paused.is-level-three .measurement-result,
+.training-panel.is-paused.is-level-three .training-feedback,
+.training-panel.is-paused.is-level-three #measuredWidth {
   animation-play-state: paused;
 }
 

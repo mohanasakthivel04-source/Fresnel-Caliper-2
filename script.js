@@ -2,6 +2,7 @@
   "use strict";
 
   const canvas = document.getElementById("gameCanvas");
+  const hud = document.querySelector(".hud");
   const startButton = document.getElementById("startButton");
   const startScreen = document.getElementById("startScreen");
   const pauseButton = document.getElementById("pauseButton");
@@ -70,6 +71,7 @@
 
   if (
     !(canvas instanceof HTMLCanvasElement) ||
+    !(hud instanceof HTMLElement) ||
     !(startButton instanceof HTMLButtonElement) ||
     !(startScreen instanceof HTMLElement) ||
     !(pauseButton instanceof HTMLButtonElement) ||
@@ -174,6 +176,8 @@
   let lastFogPercentBucket = -1;
   let lastFogSeverity = "clear";
   let pausedLevelThreeTransitions = [];
+  let lastSubmissionTime = Number.NEGATIVE_INFINITY;
+  let lastSubmission = null;
   let audioContext = null;
   let audioTransitionPromise = null;
   let soundEnabled = true;
@@ -194,6 +198,7 @@
   const BEAM_LENGTH = CANVAS_WIDTH * 0.78;
   const MEASUREMENT_TOLERANCE_MM = 0.5;
   const JAW_ADJUSTMENT_STEP_MM = 0.5;
+  const SUBMISSION_REPEAT_WINDOW_MS = 200;
   const CALIPER_MIN_WIDTH_MM = 0.5;
   const CALIPER_MAX_WIDTH_MM = 30;
   const CALIPER_PIXELS_PER_MM = 15;
@@ -1001,11 +1006,15 @@
       return;
     }
 
+    const previousWidth = jawOpeningMm;
     const nextWidth = jawOpeningMm + direction * JAW_ADJUSTMENT_STEP_MM;
     jawOpeningMm = Math.max(
       CALIPER_MIN_WIDTH_MM,
       Math.min(CALIPER_MAX_WIDTH_MM, Math.round(nextWidth * 10) / 10),
     );
+    if (jawOpeningMm !== previousWidth) {
+      lastSubmission = null;
+    }
     renderTrainingReadouts();
     measuredWidthDisplay.classList.remove("jaw-adjusted");
     void measuredWidthDisplay.offsetWidth;
@@ -1056,6 +1065,7 @@
     polarityBridgeAnimating = false;
     playLevelCompletionSound();
     trainingPanel.classList.remove("is-paused");
+    hud.classList.remove("is-paused");
     pauseButton.hidden = true;
     touchControls.hidden = true;
     setCaliperControlsEnabled(false);
@@ -1078,6 +1088,7 @@
     clearMovementInputs();
     pauseAudio();
     trainingPanel.classList.remove("is-paused");
+    hud.classList.remove("is-paused");
     pauseButton.hidden = true;
     touchControls.hidden = true;
     setCaliperControlsEnabled(false);
@@ -1257,20 +1268,55 @@
       return;
     }
 
-    if (currentLevel === 2) {
-      submitPolarityMeasurement();
-      return;
-    }
-    if (partTransitioning) {
+    const now = performance.now();
+    if (now - lastSubmissionTime < SUBMISSION_REPEAT_WINDOW_MS) {
       return;
     }
 
-    const part = getCurrentTrainingPart();
+    const activeBlock =
+      currentLevel === 2 ? getActivePolarityBlock() : null;
+    if (currentLevel === 2) {
+      if (!activeBlock || measuredPolarityBlockIds.has(activeBlock.id)) {
+        return;
+      }
+    } else if (partTransitioning) {
+      return;
+    }
+
+    const part = currentLevel === 2 ? null : getCurrentTrainingPart();
     if (
-      !part ||
-      (currentLevel === 3 &&
-        completedLevel3Objectives.has(currentPartIndex))
+      (currentLevel !== 2 &&
+        (!part ||
+          (currentLevel === 3 &&
+            completedLevel3Objectives.has(currentPartIndex)))) ||
+      !Number.isFinite(jawOpeningMm)
     ) {
+      return;
+    }
+
+    const attemptPartIndex =
+      currentLevel === 2 ? level2ObjectiveIndex : currentPartIndex;
+    const attemptBlockId = activeBlock ? activeBlock.id : null;
+    if (
+      lastSubmission &&
+      lastSubmission.level === currentLevel &&
+      lastSubmission.partIndex === attemptPartIndex &&
+      lastSubmission.blockId === attemptBlockId &&
+      lastSubmission.widthMm === jawOpeningMm
+    ) {
+      return;
+    }
+
+    lastSubmissionTime = now;
+    lastSubmission = {
+      level: currentLevel,
+      partIndex: attemptPartIndex,
+      blockId: attemptBlockId,
+      widthMm: jawOpeningMm,
+    };
+
+    if (currentLevel === 2) {
+      submitPolarityMeasurement();
       return;
     }
 
@@ -1385,6 +1431,7 @@
         clearMovementInputs();
         pauseAudio();
         trainingPanel.classList.remove("is-paused");
+        hud.classList.remove("is-paused");
         pauseButton.hidden = true;
         touchControls.hidden = true;
         setCaliperControlsEnabled(false);
@@ -1609,7 +1656,6 @@
     drawRockyCoast();
     drawLighthouse();
     if (currentLevel === 3) {
-      updateFogIndicator(fogIntensity);
       drawSeaFog(time);
       drawFogParticles(time, fogIntensity);
       drawFogBeaconScatter(fogIntensity, beamAngle);
@@ -1722,14 +1768,14 @@
               ? `OBJECTIVE ${currentPartIndex + 1}/${level3Objectives.length}`
               : `OBJECTIVE ${currentPartIndex + 1} OF ${level3Objectives.length}`
             : "MISSION COMPLETE";
-    const displayPart =
+    const partColor =
       part && currentLevel === 2
-        ? {
-            ...part,
-            color:
-              part.polarity === "positive" ? "#398f88" : "#ae684c",
-          }
-        : part;
+        ? part.polarity === "positive"
+          ? "#398f88"
+          : "#ae684c"
+        : part
+          ? part.color
+          : null;
     const openingPixels = renderedJawOpeningMm * CALIPER_PIXELS_PER_MM;
     const leftJawX = CALIPER_CENTER_X - openingPixels / 2;
     const rightJawX = CALIPER_CENTER_X + openingPixels / 2;
@@ -1890,13 +1936,14 @@
     const partY = 266;
     const partHeight = 28;
     drawPrism(
-      displayPart,
+      part,
       partLeft,
       partY,
       partWidthPixels,
       partHeight,
       fontSize,
       compactLayout,
+      partColor,
     );
     drawMeasurementIndicator(leftJawX, rightJawX, aligned, fontSize, compactLayout);
     drawCaliperJaw(leftJawX, "left", aligned);
@@ -1932,10 +1979,8 @@
     context.strokeStyle = "#c3f6da";
     context.lineWidth = 1;
 
-    for (const targetX of [
-      CALIPER_CENTER_X - halfWidth,
-      CALIPER_CENTER_X + halfWidth,
-    ]) {
+    for (let side = -1; side <= 1; side += 2) {
+      const targetX = CALIPER_CENTER_X + side * halfWidth;
       context.fillRect(
         targetX - toleranceHalfWidth,
         markerY,
@@ -1950,11 +1995,20 @@
     context.restore();
   }
 
-  function drawPrism(part, x, y, width, height, fontSize, compactLayout) {
+  function drawPrism(
+    part,
+    x,
+    y,
+    width,
+    height,
+    fontSize,
+    compactLayout,
+    partColor,
+  ) {
     const bevel = context.createLinearGradient(0, y, 0, y + height);
     bevel.addColorStop(0, "#e7f3e5");
-    bevel.addColorStop(0.2, part.color);
-    bevel.addColorStop(0.78, part.color);
+    bevel.addColorStop(0.2, partColor);
+    bevel.addColorStop(0.78, partColor);
     bevel.addColorStop(1, "#233e4c");
 
     context.save();
@@ -1982,7 +2036,7 @@
       context.lineTo(x, y + height * 0.5);
     }
     context.closePath();
-    context.shadowColor = part.color;
+    context.shadowColor = partColor;
     context.shadowBlur = partArrivalProgress < 1 ? 10 : 5;
     context.fillStyle = bevel;
     context.fill();
@@ -2313,40 +2367,46 @@
     }
 
     const step = 24;
-    const points = [];
-    for (let localX = 0; localX <= layer.width; localX += step) {
-      const centerY = getFogLayerCenterY(layer, localX, elapsed);
-      const ripple = Math.sin(localX * 0.031 + elapsed * 0.9) * 3;
-      points.push({
-        x: left + localX,
-        top: centerY - layer.height * 0.43 + ripple,
-        bottom: centerY + layer.height * 0.43 + ripple * 0.7,
-      });
-    }
-
-    const finalCenterY = getFogLayerCenterY(layer, layer.width, elapsed);
-    const finalRipple = Math.sin(layer.width * 0.031 + elapsed * 0.9) * 3;
-    if (points[points.length - 1].x < right) {
-      points.push({
-        x: right,
-        top: finalCenterY - layer.height * 0.43 + finalRipple,
-        bottom: finalCenterY + layer.height * 0.43 + finalRipple * 0.7,
-      });
-    }
-
+    const depth = currentLevel === 3 ? layer.depth : 1;
     context.save();
     context.globalCompositeOperation = "screen";
-    const depth = currentLevel === 3 ? layer.depth : 1;
     context.globalAlpha = layer.opacity * depth;
     context.shadowColor = "rgb(187 220 230 / 38%)";
     context.shadowBlur = currentLevel === 3 ? 5 + depth * 6 : 0;
     context.beginPath();
-    context.moveTo(points[0].x, points[0].top);
-    for (let index = 1; index < points.length; index += 1) {
-      context.lineTo(points[index].x, points[index].top);
+    for (let localX = 0; localX <= layer.width; localX += step) {
+      const centerY = getFogLayerCenterY(layer, localX, elapsed);
+      const ripple = Math.sin(localX * 0.031 + elapsed * 0.9) * 3;
+      const top = centerY - layer.height * 0.43 + ripple;
+      if (localX === 0) {
+        context.moveTo(left, top);
+      } else {
+        context.lineTo(left + localX, top);
+      }
     }
-    for (let index = points.length - 1; index >= 0; index -= 1) {
-      context.lineTo(points[index].x, points[index].bottom);
+
+    const lastSampleX = Math.floor(layer.width / step) * step;
+    if (lastSampleX < layer.width) {
+      const finalCenterY = getFogLayerCenterY(layer, layer.width, elapsed);
+      const finalRipple =
+        Math.sin(layer.width * 0.031 + elapsed * 0.9) * 3;
+      context.lineTo(
+        right,
+        finalCenterY - layer.height * 0.43 + finalRipple,
+      );
+      context.lineTo(
+        right,
+        finalCenterY + layer.height * 0.43 + finalRipple * 0.7,
+      );
+    }
+
+    for (let localX = lastSampleX; localX >= 0; localX -= step) {
+      const centerY = getFogLayerCenterY(layer, localX, elapsed);
+      const ripple = Math.sin(localX * 0.031 + elapsed * 0.9) * 3;
+      context.lineTo(
+        left + localX,
+        centerY + layer.height * 0.43 + ripple * 0.7,
+      );
     }
     context.closePath();
 
@@ -2437,9 +2497,7 @@
     const left = CALIPER_CENTER_X - 245;
     const right = CALIPER_CENTER_X + 245;
     const isLevelThree = currentLevel === 3;
-    const lineColors = isLevelThree
-      ? ["#88e9f4", "#f4d88f", "#e5a9dc", "#b8c8ff"]
-      : ["#88e9f4", "#f4d88f", "#e5a9dc"];
+    const lineCount = isLevelThree ? 4 : 3;
     const smoothIntensity = intensity * intensity * (3 - 2 * intensity);
     const effectStrength = isLevelThree
       ? Math.min(0.24, smoothIntensity * 0.38)
@@ -2451,9 +2509,16 @@
     context.clip();
     context.globalCompositeOperation = "screen";
 
-    for (let index = 0; index < lineColors.length; index += 1) {
+    for (let index = 0; index < lineCount; index += 1) {
       context.globalAlpha = effectStrength * (index === 1 ? 0.85 : 0.58);
-      context.strokeStyle = lineColors[index];
+      context.strokeStyle =
+        index === 0
+          ? "#88e9f4"
+          : index === 1
+            ? "#f4d88f"
+            : index === 2
+              ? "#e5a9dc"
+              : "#b8c8ff";
       context.lineWidth = index === 1 ? 1.8 : isLevelThree ? 1 : 1.2;
       context.beginPath();
       for (let x = left; x <= right; x += 16) {
@@ -3020,6 +3085,7 @@
     levelIntroScreen.hidden = true;
     trainingPanel.hidden = false;
     trainingPanel.classList.remove("is-paused");
+    hud.classList.remove("is-paused");
     measurementResult.hidden = true;
     measurementResult.classList.remove("feedback-success", "feedback-error");
     trainingFeedback.classList.remove("feedback-success", "feedback-error");
@@ -3095,6 +3161,7 @@
     levelIntroScreen.hidden = true;
     trainingPanel.hidden = false;
     trainingPanel.classList.remove("is-paused");
+    hud.classList.remove("is-paused");
     measurementResult.hidden = true;
     measurementResult.classList.remove("feedback-success", "feedback-error");
     trainingFeedback.classList.remove("feedback-success", "feedback-error");
@@ -3134,6 +3201,7 @@
     trainingFeedback.classList.remove("feedback-success", "feedback-error");
     measuredWidthDisplay.classList.remove("jaw-adjusted");
     trainingPanel.classList.remove("is-paused");
+    hud.classList.remove("is-paused");
     trainingPanel.classList.remove("is-level-three");
     trainingFeedback.textContent = "Adjust the jaws to the part width, then submit your measurement.";
     trainingPanel.hidden = false;
@@ -3156,6 +3224,7 @@
       clearMovementInputs();
       pauseLevelThreeTransitions();
       trainingPanel.classList.add("is-paused");
+      hud.classList.add("is-paused");
       pauseAudio();
       setCaliperControlsEnabled(false);
       pauseButton.textContent = "Resume";
@@ -3167,6 +3236,7 @@
     if (gameState === GAME_STATE.PAUSED) {
       gameState = GAME_STATE.PLAYING;
       trainingPanel.classList.remove("is-paused");
+      hud.classList.remove("is-paused");
       resumeLevelThreeTransitions();
       pauseButton.textContent = "Pause";
       setCaliperControlsEnabled(true);
