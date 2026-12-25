@@ -5,6 +5,14 @@
   const startButton = document.getElementById("startButton");
   const startScreen = document.getElementById("startScreen");
   const pauseButton = document.getElementById("pauseButton");
+  const trainingPanel = document.getElementById("trainingPanel");
+  const partCounter = document.getElementById("partCounter");
+  const targetWidthDisplay = document.getElementById("targetWidth");
+  const measuredWidthDisplay = document.getElementById("measuredWidth");
+  const trainingFeedback = document.getElementById("trainingFeedback");
+  const jawDecreaseButton = document.getElementById("jawDecrease");
+  const jawIncreaseButton = document.getElementById("jawIncrease");
+  const submitMeasurementButton = document.getElementById("submitMeasurement");
   const touchControls = document.getElementById("touchControls");
   const movementButtons = Array.from(document.querySelectorAll(".move-button"));
   const gameStatus = document.getElementById("gameStatus");
@@ -26,6 +34,14 @@
     !(startButton instanceof HTMLButtonElement) ||
     !(startScreen instanceof HTMLElement) ||
     !(pauseButton instanceof HTMLButtonElement) ||
+    !(trainingPanel instanceof HTMLElement) ||
+    !(partCounter instanceof HTMLElement) ||
+    !(targetWidthDisplay instanceof HTMLElement) ||
+    !(measuredWidthDisplay instanceof HTMLElement) ||
+    !(trainingFeedback instanceof HTMLElement) ||
+    !(jawDecreaseButton instanceof HTMLButtonElement) ||
+    !(jawIncreaseButton instanceof HTMLButtonElement) ||
+    !(submitMeasurementButton instanceof HTMLButtonElement) ||
     !(touchControls instanceof HTMLElement) ||
     movementButtons.length !== 2 ||
     movementButtons.some(
@@ -76,6 +92,10 @@
   let previousAnimationTime = null;
   const pressedKeys = new Set();
   const mobileInputs = new Map();
+  const MOVEMENT_KEYS = new Set(["arrowleft", "arrowright", "a", "d"]);
+  const JAW_CLOSE_KEYS = new Set(["w", "arrowup"]);
+  const JAW_OPEN_KEYS = new Set(["s", "arrowdown"]);
+  const SUBMIT_KEYS = new Set(["enter", " "]);
 
   const CANVAS_WIDTH = canvas.width;
   const CANVAS_HEIGHT = canvas.height;
@@ -83,6 +103,22 @@
   const LIGHTHOUSE_X = CANVAS_WIDTH * 0.77;
   const LANTERN_Y = CANVAS_HEIGHT * 0.235;
   const BEAM_LENGTH = CANVAS_WIDTH * 0.78;
+  const MEASUREMENT_TOLERANCE_MM = 0.5;
+  const JAW_ADJUSTMENT_STEP_MM = 0.5;
+  const CALIPER_MIN_WIDTH_MM = 0.5;
+  const CALIPER_MAX_WIDTH_MM = 30;
+  const CALIPER_PIXELS_PER_MM = 15;
+  const CALIPER_CENTER_X = CANVAS_WIDTH / 2;
+  const CALIPER_SCALE_START_X = CALIPER_CENTER_X - (CALIPER_MAX_WIDTH_MM * CALIPER_PIXELS_PER_MM) / 2;
+  const CALIPER_SCALE_Y = 218;
+  const trainingParts = [
+    { widthMm: 12, color: "#4b9da6" },
+    { widthMm: 18.5, color: "#65869a" },
+    { widthMm: 25, color: "#b17a54" },
+  ];
+  let currentPartIndex = 0;
+  let jawOpeningMm = trainingParts[0].widthMm + 1.5;
+  let partArrivalProgress = 1;
   const player = {
     x: CANVAS_WIDTH * 0.65,
     groundY: CANVAS_HEIGHT * 0.77,
@@ -202,10 +238,106 @@
   }
 
   function updateLevelProgress(percent) {
-    levelProgressPercent = Math.min(100, Math.max(0, percent));
+    levelProgressPercent =
+      Math.round(Math.min(100, Math.max(0, percent)) * 10) / 10;
     levelProgressBar.style.width = `${levelProgressPercent}%`;
     progressPercent.textContent = `${levelProgressPercent}%`;
     levelProgress.setAttribute("aria-valuenow", String(levelProgressPercent));
+  }
+
+  function getCurrentTrainingPart() {
+    return trainingParts[currentPartIndex] || null;
+  }
+
+  function renderTrainingReadouts() {
+    const part = getCurrentTrainingPart();
+    if (!part) {
+      partCounter.textContent = `${trainingParts.length} / ${trainingParts.length} complete`;
+      targetWidthDisplay.textContent = "Complete";
+      measuredWidthDisplay.textContent = "--";
+      return;
+    }
+
+    partCounter.textContent = `Part ${currentPartIndex + 1} of ${trainingParts.length}`;
+    targetWidthDisplay.textContent = `${part.widthMm.toFixed(1)} mm`;
+    measuredWidthDisplay.textContent = `${jawOpeningMm.toFixed(1)} mm`;
+  }
+
+  function setCaliperControlsEnabled(enabled) {
+    jawDecreaseButton.disabled = !enabled;
+    jawIncreaseButton.disabled = !enabled;
+    submitMeasurementButton.disabled = !enabled;
+  }
+
+  function adjustJaws(direction) {
+    if (gameState !== GAME_STATE.PLAYING || !getCurrentTrainingPart()) {
+      return;
+    }
+
+    const nextWidth = jawOpeningMm + direction * JAW_ADJUSTMENT_STEP_MM;
+    jawOpeningMm = Math.max(
+      CALIPER_MIN_WIDTH_MM,
+      Math.min(CALIPER_MAX_WIDTH_MM, Math.round(nextWidth * 10) / 10),
+    );
+    renderTrainingReadouts();
+  }
+
+  function submitMeasurement() {
+    if (gameState !== GAME_STATE.PLAYING) {
+      return;
+    }
+
+    const part = getCurrentTrainingPart();
+    if (!part) {
+      return;
+    }
+
+    const difference = Math.abs(jawOpeningMm - part.widthMm);
+    if (difference <= MEASUREMENT_TOLERANCE_MM) {
+      score += 100;
+      renderScore();
+      currentPartIndex += 1;
+      updateLevelProgress((currentPartIndex / trainingParts.length) * 100);
+
+      if (currentPartIndex === trainingParts.length) {
+        gameState = GAME_STATE.LEVEL_COMPLETE;
+        stopCountdown();
+        clearMovementInputs();
+        pauseButton.hidden = true;
+        touchControls.hidden = true;
+        setCaliperControlsEnabled(false);
+        renderTrainingReadouts();
+        trainingFeedback.textContent = "All three parts measured correctly. Level 1 complete!";
+        setGameStatus("Level 1 Complete!");
+        return;
+      }
+
+      jawOpeningMm = getCurrentTrainingPart().widthMm + 1.5;
+      partArrivalProgress = 0;
+      renderTrainingReadouts();
+      trainingFeedback.textContent = `Correct! +100 points. Now measure part ${currentPartIndex + 1}.`;
+      setGameStatus("Mission in Progress");
+      return;
+    }
+
+    updateLives(playerLives - 1);
+    if (playerLives === 0) {
+      gameState = GAME_STATE.GAME_OVER;
+      stopCountdown();
+      clearMovementInputs();
+      pauseButton.hidden = true;
+      touchControls.hidden = true;
+      setCaliperControlsEnabled(false);
+      trainingFeedback.textContent = "No lives remain. Training is over.";
+      setGameStatus("Training over - no lives remain.");
+      return;
+    }
+
+    const differenceText = difference.toFixed(1);
+    trainingFeedback.textContent =
+      `Not within ±${MEASUREMENT_TOLERANCE_MM.toFixed(1)} mm. ` +
+      `${differenceText} mm off; one life lost. Adjust and try again.`;
+    setGameStatus("Measurement needs adjustment");
   }
 
   function setGameStatus(message) {
@@ -238,6 +370,8 @@
         clearMovementInputs();
         pauseButton.hidden = true;
         touchControls.hidden = true;
+        setCaliperControlsEnabled(false);
+        trainingFeedback.textContent = "Time ran out before training was complete.";
         setGameStatus("Time is up!");
       }
     }, 1000);
@@ -259,6 +393,7 @@
       return;
     }
 
+    partArrivalProgress = Math.min(1, partArrivalProgress + deltaTime * 1.8);
     const leftPressed =
       pressedKeys.has("arrowleft") ||
       pressedKeys.has("a") ||
@@ -322,26 +457,46 @@
 
   function handleMovementKeyDown(event) {
     const key = event.key.toLowerCase();
-    if (!["arrowleft", "arrowright", "a", "d"].includes(key)) {
-      return;
-    }
-
     if (gameState !== GAME_STATE.PLAYING) {
       return;
     }
 
-    event.preventDefault();
-    pressedKeys.add(key);
+    if (MOVEMENT_KEYS.has(key)) {
+      event.preventDefault();
+      pressedKeys.add(key);
+      return;
+    }
+
+    if (JAW_CLOSE_KEYS.has(key)) {
+      event.preventDefault();
+      adjustJaws(-1);
+      return;
+    }
+
+    if (JAW_OPEN_KEYS.has(key)) {
+      event.preventDefault();
+      adjustJaws(1);
+      return;
+    }
+
+    if (SUBMIT_KEYS.has(key) && !event.repeat && !(event.target instanceof HTMLButtonElement)) {
+      event.preventDefault();
+      submitMeasurement();
+    }
   }
 
   function handleMovementKeyUp(event) {
     const key = event.key.toLowerCase();
-    if (!["arrowleft", "arrowright", "a", "d"].includes(key)) {
-      return;
+    if (MOVEMENT_KEYS.has(key)) {
+      pressedKeys.delete(key);
     }
 
-    pressedKeys.delete(key);
-    if (gameState === GAME_STATE.PLAYING) {
+    if (
+      gameState === GAME_STATE.PLAYING &&
+      (MOVEMENT_KEYS.has(key) ||
+        JAW_CLOSE_KEYS.has(key) ||
+        JAW_OPEN_KEYS.has(key))
+    ) {
       event.preventDefault();
     }
   }
@@ -407,10 +562,13 @@
     if (!collectible.collected) {
       drawCollectible();
     }
+    if (!trainingPanel.hidden) {
+      drawCaliper();
+    }
     drawExplorer();
 
     if (gameState === GAME_STATE.PLAYING) {
-      drawCanvasMessage("Game Started!");
+      drawCanvasMessage("Game Started!", 112, 25);
     } else if (gameState === GAME_STATE.PAUSED) {
       drawCanvasMessage("Paused");
     } else if (gameState === GAME_STATE.LEVEL_COMPLETE) {
@@ -446,6 +604,154 @@
     context.closePath();
     context.fillStyle = "#28536a";
     context.fill();
+  }
+
+  function drawCaliper() {
+    const panelX = 170;
+    const panelY = 142;
+    const panelWidth = 620;
+    const panelHeight = 210;
+    const part = getCurrentTrainingPart();
+
+    context.save();
+    context.beginPath();
+    context.moveTo(panelX + 12, panelY);
+    context.lineTo(panelX + panelWidth - 12, panelY);
+    context.quadraticCurveTo(panelX + panelWidth, panelY, panelX + panelWidth, panelY + 12);
+    context.lineTo(panelX + panelWidth, panelY + panelHeight - 12);
+    context.quadraticCurveTo(
+      panelX + panelWidth,
+      panelY + panelHeight,
+      panelX + panelWidth - 12,
+      panelY + panelHeight,
+    );
+    context.lineTo(panelX + 12, panelY + panelHeight);
+    context.quadraticCurveTo(panelX, panelY + panelHeight, panelX, panelY + panelHeight - 12);
+    context.lineTo(panelX, panelY + 12);
+    context.quadraticCurveTo(panelX, panelY, panelX + 12, panelY);
+    context.closePath();
+    context.fillStyle = "rgb(4 20 34 / 88%)";
+    context.fill();
+    context.strokeStyle = "rgb(237 199 119 / 78%)";
+    context.lineWidth = 1.5;
+    context.stroke();
+
+    context.textAlign = "left";
+    context.textBaseline = "middle";
+    context.fillStyle = "#edc777";
+    context.font = "700 14px 'Segoe UI', Tahoma, sans-serif";
+    context.fillText("LEVEL 1  /  BEACON-PRISM CALIPER", panelX + 18, panelY + 22);
+    context.textAlign = "right";
+    context.fillStyle = "#c3d4d6";
+    context.font = "12px 'Segoe UI', Tahoma, sans-serif";
+    context.fillText(
+      part ? `PART ${currentPartIndex + 1} OF ${trainingParts.length}` : "TRAINING COMPLETE",
+      panelX + panelWidth - 18,
+      panelY + 22,
+    );
+
+    if (!part) {
+      context.textAlign = "center";
+      context.fillStyle = "#f4e4bc";
+      context.font = "600 21px Georgia, 'Times New Roman', serif";
+      context.fillText("All training parts measured", CALIPER_CENTER_X, panelY + 112);
+      context.restore();
+      return;
+    }
+
+    context.textAlign = "left";
+    context.fillStyle = "#b8cbd1";
+    context.font = "12px 'Segoe UI', Tahoma, sans-serif";
+    context.fillText(`TARGET  ${part.widthMm.toFixed(1)} mm`, panelX + 20, panelY + 48);
+    context.textAlign = "right";
+    context.fillText(
+      `JAW OPENING  ${jawOpeningMm.toFixed(1)} mm`,
+      panelX + panelWidth - 20,
+      panelY + 48,
+    );
+
+    const scaleWidth = CALIPER_MAX_WIDTH_MM * CALIPER_PIXELS_PER_MM;
+    context.fillStyle = "#284b60";
+    context.fillRect(CALIPER_SCALE_START_X, CALIPER_SCALE_Y - 2, scaleWidth, 7);
+    context.fillStyle = "#79a8b5";
+    context.fillRect(CALIPER_SCALE_START_X, CALIPER_SCALE_Y - 2, scaleWidth, 1);
+
+    for (let halfMillimeter = 0; halfMillimeter <= 60; halfMillimeter += 1) {
+      const x = CALIPER_SCALE_START_X + halfMillimeter * (CALIPER_PIXELS_PER_MM / 2);
+      const isFiveMillimeterMark = halfMillimeter % 10 === 0;
+      const isWholeMillimeterMark = halfMillimeter % 2 === 0;
+      const tickLength = isFiveMillimeterMark ? 15 : isWholeMillimeterMark ? 10 : 6;
+
+      context.beginPath();
+      context.moveTo(x, CALIPER_SCALE_Y - tickLength);
+      context.lineTo(x, CALIPER_SCALE_Y + 5);
+      context.strokeStyle = isFiveMillimeterMark ? "#f1d99e" : "#94b6bd";
+      context.lineWidth = isFiveMillimeterMark ? 1.5 : 1;
+      context.stroke();
+
+      if (isFiveMillimeterMark) {
+        context.textAlign = "center";
+        context.textBaseline = "top";
+        context.fillStyle = "#a9c0c7";
+        context.font = "10px 'Segoe UI', Tahoma, sans-serif";
+        context.fillText(String(halfMillimeter / 2), x, CALIPER_SCALE_Y + 9);
+      }
+    }
+
+    const partWidthPixels = part.widthMm * CALIPER_PIXELS_PER_MM;
+    const arrivalEase = 1 - Math.pow(1 - partArrivalProgress, 3);
+    const arrivalOffset = -CANVAS_WIDTH * 0.2 * (1 - arrivalEase);
+    const partLeft = CALIPER_CENTER_X - partWidthPixels / 2 + arrivalOffset;
+    const partY = 264;
+    const partHeight = 29;
+    context.fillStyle = part.color;
+    context.fillRect(partLeft, partY, partWidthPixels, partHeight);
+    context.fillStyle = "rgb(230 245 238 / 34%)";
+    context.fillRect(partLeft + 2, partY + 2, Math.max(0, partWidthPixels - 4), 3);
+    context.strokeStyle = "#c2e0dc";
+    context.lineWidth = 1.5;
+    context.strokeRect(partLeft, partY, partWidthPixels, partHeight);
+
+    const openingPixels = jawOpeningMm * CALIPER_PIXELS_PER_MM;
+    const leftJawX = CALIPER_CENTER_X - openingPixels / 2;
+    const rightJawX = CALIPER_CENTER_X + openingPixels / 2;
+    drawCaliperJaw(leftJawX, "left");
+    drawCaliperJaw(rightJawX, "right");
+
+    context.textAlign = "left";
+    context.textBaseline = "middle";
+    context.fillStyle = "#9db7bd";
+    context.font = "11px 'Segoe UI', Tahoma, sans-serif";
+    context.fillText("VERNIER SCALE  ·  mm", panelX + 18, panelY + panelHeight - 17);
+    context.restore();
+  }
+
+  function drawCaliperJaw(x, side) {
+    const color = side === "left" ? "#7ad5df" : "#edc777";
+    const tipDirection = side === "left" ? 1 : -1;
+
+    context.save();
+    context.strokeStyle = color;
+    context.fillStyle = color;
+    context.lineWidth = 5;
+    context.lineCap = "round";
+    context.shadowColor = color;
+    context.shadowBlur = 8;
+
+    context.beginPath();
+    context.moveTo(x, CALIPER_SCALE_Y - 4);
+    context.lineTo(x, 291);
+    context.lineTo(x + tipDirection * 9, 291);
+    context.stroke();
+
+    context.beginPath();
+    context.arc(x, CALIPER_SCALE_Y - 2, 6, 0, Math.PI * 2);
+    context.fill();
+    context.shadowBlur = 0;
+    context.beginPath();
+    context.arc(x, 291, 3, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
   }
 
   function drawSky() {
@@ -932,15 +1238,15 @@
     context.fillRect(2, -96, 3, 3);
   }
 
-  function drawCanvasMessage(message) {
+  function drawCanvasMessage(message, y = CANVAS_HEIGHT / 2, fontSize = 42) {
     context.save();
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.fillStyle = "#edc777";
-    context.font = "600 42px Georgia, 'Times New Roman', serif";
+    context.font = `600 ${fontSize}px Georgia, 'Times New Roman', serif`;
     context.shadowColor = "rgb(3 16 28 / 90%)";
     context.shadowBlur = 14;
-    context.fillText(message, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2);
+    context.fillText(message, CANVAS_WIDTH / 2, y);
     context.restore();
   }
 
@@ -967,6 +1273,14 @@
 
     gameState = GAME_STATE.PLAYING;
     clearMovementInputs();
+    currentPartIndex = 0;
+    jawOpeningMm = trainingParts[0].widthMm + 1.5;
+    partArrivalProgress = 0;
+    updateLevelProgress(0);
+    renderTrainingReadouts();
+    setCaliperControlsEnabled(true);
+    trainingFeedback.textContent = "Adjust the jaws to the part width, then submit your measurement.";
+    trainingPanel.hidden = false;
     startButton.hidden = true;
     startScreen.hidden = true;
     pauseButton.hidden = false;
@@ -981,6 +1295,7 @@
       gameState = GAME_STATE.PAUSED;
       stopCountdown();
       clearMovementInputs();
+      setCaliperControlsEnabled(false);
       pauseButton.textContent = "Resume";
       touchControls.hidden = true;
       setGameStatus("Mission Paused");
@@ -990,6 +1305,7 @@
     if (gameState === GAME_STATE.PAUSED) {
       gameState = GAME_STATE.PLAYING;
       pauseButton.textContent = "Pause";
+      setCaliperControlsEnabled(true);
       touchControls.hidden = false;
       setGameStatus("Mission in Progress");
       startCountdown();
@@ -1013,6 +1329,9 @@
   window.addEventListener("keydown", handleMovementKeyDown);
   window.addEventListener("keyup", handleMovementKeyUp);
   window.addEventListener("blur", clearMovementInputs);
+  jawDecreaseButton.addEventListener("click", () => adjustJaws(-1));
+  jawIncreaseButton.addEventListener("click", () => adjustJaws(1));
+  submitMeasurementButton.addEventListener("click", submitMeasurement);
   startButton.addEventListener("click", startGame);
   pauseButton.addEventListener("click", togglePause);
 
@@ -1021,6 +1340,7 @@
   renderTimer();
   updateLives(playerLives);
   updateLevelProgress(levelProgressPercent);
+  renderTrainingReadouts();
   setGameStatus("Welcome, Lighthouse Explorer!");
 
   window.requestAnimationFrame(animate);

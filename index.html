@@ -45,7 +45,7 @@
           </article>
           <article class="hud-card">
             <span class="hud-label">Mission</span>
-            <strong class="hud-value hud-mission">Coastal Survey</strong>
+            <strong class="hud-value hud-mission">Caliper Training</strong>
           </article>
         </div>
 
@@ -73,7 +73,7 @@
           id="gameCanvas"
           width="960"
           height="540"
-          aria-label="Animated night coast with a lighthouse, moon, stars, and ocean waves"
+          aria-label="Animated coastal lighthouse with the Level 1 vernier caliper and explorer"
           aria-describedby="gameStatus"
         >
           Your browser does not support the HTML5 Canvas.
@@ -99,6 +99,55 @@
             Start Game
           </button>
         </div>
+      </section>
+
+      <section
+        id="trainingPanel"
+        class="training-panel"
+        aria-label="Level 1 Caliper Training"
+        hidden
+      >
+        <div class="training-heading">
+          <div>
+            <p class="training-eyebrow">Level 1 Objective</p>
+            <h2>Caliper Training</h2>
+          </div>
+          <strong id="partCounter" class="part-counter">Part 1 of 3</strong>
+        </div>
+        <p class="training-objective">
+          Measure all three beacon prisms within <strong>±0.5 mm</strong>.
+        </p>
+        <div class="measurement-readouts" aria-live="polite">
+          <div class="measurement-readout">
+            <span>Target Part Width</span>
+            <strong id="targetWidth">12.0 mm</strong>
+          </div>
+          <div class="measurement-readout">
+            <span>Current Measurement</span>
+            <strong id="measuredWidth">13.5 mm</strong>
+          </div>
+        </div>
+        <p class="caliper-help">
+          Move: A/D or ←/→ · W/↑ close jaws · S/↓ open jaws · Enter submit
+        </p>
+        <div class="caliper-controls" role="group" aria-label="Caliper controls">
+          <button id="jawDecrease" class="game-button caliper-button" type="button">
+            − Close Jaws
+          </button>
+          <button id="jawIncrease" class="game-button caliper-button" type="button">
+            + Open Jaws
+          </button>
+          <button
+            id="submitMeasurement"
+            class="game-button caliper-button submit-measurement"
+            type="button"
+          >
+            Submit Measurement
+          </button>
+        </div>
+        <p id="trainingFeedback" class="training-feedback" aria-live="polite">
+          Adjust the jaws to the part width, then submit your measurement.
+        </p>
       </section>
 
       <div
