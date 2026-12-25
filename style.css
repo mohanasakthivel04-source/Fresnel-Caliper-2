@@ -302,6 +302,81 @@ h1 {
   letter-spacing: 0.04em;
 }
 
+.fog-indicator {
+  min-width: 0;
+  margin: 8px 0 10px;
+  padding: 8px 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 10px;
+  border: 1px solid rgb(126 198 190 / 26%);
+  border-radius: 7px;
+  background: rgb(10 38 58 / 78%);
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease;
+}
+
+.fog-indicator-copy {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+}
+
+.fog-indicator-label {
+  color: #9fb6bc;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+#fogStatus {
+  color: #a8e5cf;
+  font-size: 0.76rem;
+}
+
+.fog-intensity-value {
+  color: #bfe3dc;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.fog-meter {
+  grid-column: 1 / -1;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: #041522;
+}
+
+.fog-meter-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #79c7cf, #edc777);
+  box-shadow: 0 0 9px rgb(126 198 190 / 34%);
+  transition: width 180ms ease;
+}
+
+.fog-indicator.is-foggy {
+  border-color: rgb(237 199 119 / 55%);
+  background: rgb(41 51 58 / 84%);
+}
+
+.fog-indicator.is-foggy #fogStatus,
+.fog-indicator.is-foggy .fog-intensity-value {
+  color: #f1d99e;
+}
+
+.fog-indicator.is-foggy .fog-meter-fill {
+  background: linear-gradient(90deg, #79c7cf, #edc777, #e79a78);
+}
+
 .polarity-tray {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -14,6 +14,11 @@
   const partShapeLabel = document.getElementById("partShapeLabel");
   const polarityPanel = document.getElementById("polarityPanel");
   const polarityDifficulty = document.getElementById("polarityDifficulty");
+  const fogIndicator = document.getElementById("fogIndicator");
+  const fogStatus = document.getElementById("fogStatus");
+  const fogIntensityValue = document.getElementById("fogIntensityValue");
+  const fogMeter = document.getElementById("fogMeter");
+  const fogMeterFill = document.getElementById("fogMeterFill");
   const polarityTray = document.getElementById("polarityTray");
   const pairSelectionStatus = document.getElementById("pairSelectionStatus");
   const completedBridges = document.getElementById("completedBridges");
@@ -73,6 +78,11 @@
     !(partShapeLabel instanceof HTMLElement) ||
     !(polarityPanel instanceof HTMLElement) ||
     !(polarityDifficulty instanceof HTMLElement) ||
+    !(fogIndicator instanceof HTMLElement) ||
+    !(fogStatus instanceof HTMLElement) ||
+    !(fogIntensityValue instanceof HTMLElement) ||
+    !(fogMeter instanceof HTMLElement) ||
+    !(fogMeterFill instanceof HTMLElement) ||
     !(polarityTray instanceof HTMLElement) ||
     !(pairSelectionStatus instanceof HTMLElement) ||
     !(completedBridges instanceof HTMLElement) ||
@@ -150,6 +160,10 @@
   let loadingTimer;
   let countdownTimer = null;
   let previousAnimationTime = null;
+  let animationTime = 0;
+  let fogStartTime = 0;
+  let lastFogMode = false;
+  let lastFogPercentBucket = -1;
   let audioContext = null;
   let audioTransitionPromise = null;
   let soundEnabled = true;
@@ -307,6 +321,42 @@
     { startX: 620, y: 82, scale: 0.62, speed: 7, opacity: 0.12 },
     { startX: 910, y: 150, scale: 0.78, speed: 4, opacity: 0.09 },
   ];
+  const seaFogLayers = [
+    {
+      y: 250,
+      width: 520,
+      height: 64,
+      speed: 46,
+      opacity: 0.2,
+      amplitude: 8,
+      frequency: 0.017,
+      phase: 700,
+      wavePhase: 0.4,
+    },
+    {
+      y: 285,
+      width: 400,
+      height: 46,
+      speed: -34,
+      opacity: 0.15,
+      amplitude: 6,
+      frequency: 0.022,
+      phase: 1320,
+      wavePhase: 1.8,
+    },
+    {
+      y: 271,
+      width: 360,
+      height: 38,
+      speed: 62,
+      opacity: 0.12,
+      amplitude: 5,
+      frequency: 0.026,
+      phase: 620,
+      wavePhase: 3.2,
+    },
+  ];
+  const FOG_VISIBILITY_THRESHOLD = 0.08;
 
   function updateSoundToggle() {
     soundToggleButton.textContent = soundEnabled ? "Sound: ON" : "Sound: OFF";
@@ -1364,6 +1414,14 @@
     if (!trainingPanel.hidden) {
       drawCaliper();
     }
+    if (currentLevel === 2) {
+      const fogIntensity = getSeaFogIntensity(time);
+      updateFogIndicator(fogIntensity);
+      drawSeaFog(time);
+      if (fogIntensity >= FOG_VISIBILITY_THRESHOLD) {
+        drawPrismRefraction(time, fogIntensity);
+      }
+    }
     drawExplorer();
 
     if (gameState === GAME_STATE.PLAYING) {
@@ -1842,6 +1900,183 @@
     }
   }
 
+  function positiveModulo(value, divisor) {
+    return ((value % divisor) + divisor) % divisor;
+  }
+
+  function getFogLayerLeft(layer, elapsed) {
+    const cycleWidth = CANVAS_WIDTH + layer.width;
+    return positiveModulo(elapsed * layer.speed + layer.phase, cycleWidth) -
+      layer.width;
+  }
+
+  function getFogLayerCenterY(layer, localX, elapsed) {
+    const wave = localX * layer.frequency + elapsed * 0.62 + layer.wavePhase;
+    return (
+      layer.y +
+      Math.sin(wave) * layer.amplitude +
+      Math.sin(wave * 0.53 - elapsed * 0.4) * layer.amplitude * 0.32
+    );
+  }
+
+  function getSeaFogIntensity(time) {
+    const elapsed = Math.max(0, time - fogStartTime);
+    let clearVisibility = 1;
+
+    for (const layer of seaFogLayers) {
+      const left = getFogLayerLeft(layer, elapsed);
+      const localX = CALIPER_CENTER_X - left;
+      if (localX < 0 || localX > layer.width) {
+        continue;
+      }
+
+      const edgeDistance = Math.min(localX, layer.width - localX);
+      const fadeDistance = Math.max(1, layer.width * 0.16);
+      const edgeRatio = Math.max(0, Math.min(1, edgeDistance / fadeDistance));
+      const horizontalFade = edgeRatio * edgeRatio * (3 - 2 * edgeRatio);
+      const fogCenterY = getFogLayerCenterY(layer, localX, elapsed);
+      const verticalRange = layer.height * 0.5 + 22;
+      const verticalFade = Math.max(
+        0,
+        1 - Math.abs(280 - fogCenterY) / verticalRange,
+      );
+      const layerIntensity = Math.min(
+        0.8,
+        layer.opacity * 2.1 * horizontalFade * verticalFade,
+      );
+      clearVisibility *= 1 - layerIntensity;
+    }
+
+    return 1 - clearVisibility;
+  }
+
+  function updateFogIndicator(intensity) {
+    const percent = Math.round(intensity * 100);
+    const percentBucket = Math.round(percent / 5) * 5;
+    const isFoggy = intensity >= FOG_VISIBILITY_THRESHOLD;
+
+    if (percentBucket !== lastFogPercentBucket) {
+      fogIntensityValue.textContent = `${percentBucket}%`;
+      fogMeter.setAttribute("aria-valuenow", String(percentBucket));
+      fogMeter.setAttribute(
+        "aria-valuetext",
+        `${percentBucket}% fog intensity`,
+      );
+      fogMeterFill.style.width = `${percentBucket}%`;
+      lastFogPercentBucket = percentBucket;
+    }
+
+    if (isFoggy !== lastFogMode) {
+      fogIndicator.classList.toggle("is-foggy", isFoggy);
+      fogStatus.textContent = isFoggy
+        ? "Fog crossing caliper · visibility reduced"
+        : "Fog cleared · full visibility restored";
+      lastFogMode = isFoggy;
+    }
+  }
+
+  function drawSeaFogLayer(layer, time) {
+    const elapsed = Math.max(0, time - fogStartTime);
+    const left = getFogLayerLeft(layer, elapsed);
+    const right = left + layer.width;
+    if (right <= 0 || left >= CANVAS_WIDTH) {
+      return;
+    }
+
+    const step = 24;
+    const points = [];
+    for (let localX = 0; localX <= layer.width; localX += step) {
+      const centerY = getFogLayerCenterY(layer, localX, elapsed);
+      const ripple = Math.sin(localX * 0.031 + elapsed * 0.9) * 3;
+      points.push({
+        x: left + localX,
+        top: centerY - layer.height * 0.43 + ripple,
+        bottom: centerY + layer.height * 0.43 + ripple * 0.7,
+      });
+    }
+
+    const finalCenterY = getFogLayerCenterY(layer, layer.width, elapsed);
+    const finalRipple = Math.sin(layer.width * 0.031 + elapsed * 0.9) * 3;
+    if (points[points.length - 1].x < right) {
+      points.push({
+        x: right,
+        top: finalCenterY - layer.height * 0.43 + finalRipple,
+        bottom: finalCenterY + layer.height * 0.43 + finalRipple * 0.7,
+      });
+    }
+
+    context.save();
+    context.globalCompositeOperation = "screen";
+    context.globalAlpha = layer.opacity;
+    context.beginPath();
+    context.moveTo(points[0].x, points[0].top);
+    for (let index = 1; index < points.length; index += 1) {
+      context.lineTo(points[index].x, points[index].top);
+    }
+    for (let index = points.length - 1; index >= 0; index -= 1) {
+      context.lineTo(points[index].x, points[index].bottom);
+    }
+    context.closePath();
+
+    const fogGradient = context.createLinearGradient(left, 0, right, 0);
+    fogGradient.addColorStop(0, "rgb(191 222 229 / 0%)");
+    fogGradient.addColorStop(0.16, "rgb(191 222 229 / 38%)");
+    fogGradient.addColorStop(0.5, "rgb(211 232 233 / 76%)");
+    fogGradient.addColorStop(0.84, "rgb(191 222 229 / 38%)");
+    fogGradient.addColorStop(1, "rgb(191 222 229 / 0%)");
+    context.fillStyle = fogGradient;
+    context.fill();
+    context.restore();
+  }
+
+  function drawSeaFog(time) {
+    for (const layer of seaFogLayers) {
+      drawSeaFogLayer(layer, time);
+    }
+  }
+
+  function drawPrismRefraction(time, intensity) {
+    const left = CALIPER_CENTER_X - 245;
+    const right = CALIPER_CENTER_X + 245;
+    const lineColors = ["#88e9f4", "#f4d88f", "#e5a9dc"];
+    const effectStrength = Math.min(0.28, 0.08 + intensity * 0.3);
+
+    context.save();
+    context.beginPath();
+    context.rect(left, 242, right - left, 66);
+    context.clip();
+    context.globalCompositeOperation = "screen";
+
+    for (let index = 0; index < lineColors.length; index += 1) {
+      context.globalAlpha = effectStrength * (index === 1 ? 0.85 : 0.58);
+      context.strokeStyle = lineColors[index];
+      context.lineWidth = index === 1 ? 1.8 : 1.2;
+      context.beginPath();
+      for (let x = left; x <= right; x += 16) {
+        const wave =
+          Math.sin((x - CALIPER_CENTER_X) * 0.026 + time * 4.2 + index) *
+          (1.5 + intensity * 3);
+        const y = 266 + index * 4 + wave;
+        if (x === left) {
+          context.moveTo(x, y);
+        } else {
+          context.lineTo(x, y);
+        }
+      }
+      context.stroke();
+    }
+
+    context.globalAlpha = effectStrength * 0.7;
+    context.strokeStyle = "#a7e6ee";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(CALIPER_CENTER_X - 32, 250);
+    context.lineTo(CALIPER_CENTER_X + 38, 274);
+    context.lineTo(CALIPER_CENTER_X + 96, 255);
+    context.stroke();
+    context.restore();
+  }
+
   function drawDistantCoast() {
     context.beginPath();
     context.moveTo(0, HORIZON_Y + 12);
@@ -2312,6 +2547,11 @@
     measuredPolarityBlockIds = new Set();
     activePolarityBlockId = null;
     polarityBridgeAnimating = false;
+    fogStartTime = animationTime;
+    lastFogMode = false;
+    lastFogPercentBucket = -1;
+    fogIndicator.classList.remove("is-foggy");
+    fogStatus.textContent = "Visibility clear";
     levelValue.textContent = `Level ${currentLevel} / 5`;
     missionName.textContent = "Polarity Challenge";
     caliperHelp.textContent =
@@ -2425,7 +2665,10 @@
         : Math.min((timestamp - previousAnimationTime) / 1000, 0.05);
     previousAnimationTime = timestamp;
     updatePlayer(deltaTime);
-    drawScene(timestamp / 1000);
+    if (gameState !== GAME_STATE.PAUSED) {
+      animationTime += deltaTime;
+    }
+    drawScene(animationTime);
     window.requestAnimationFrame(animate);
   }
 

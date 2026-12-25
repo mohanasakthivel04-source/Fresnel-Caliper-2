@@ -123,6 +123,25 @@
         </div>
         <section id="polarityPanel" class="polarity-panel" aria-label="Polarity block pairing" hidden>
           <p id="polarityDifficulty" class="polarity-difficulty"></p>
+          <div id="fogIndicator" class="fog-indicator">
+            <div class="fog-indicator-copy">
+              <span class="fog-indicator-label">Sea-fog visibility</span>
+              <strong id="fogStatus" role="status" aria-live="polite">Visibility clear</strong>
+            </div>
+            <strong id="fogIntensityValue" class="fog-intensity-value">0%</strong>
+            <div
+              id="fogMeter"
+              class="fog-meter"
+              role="meter"
+              aria-label="Sea-fog intensity"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+              aria-valuetext="0% fog intensity"
+            >
+              <span id="fogMeterFill" class="fog-meter-fill"></span>
+            </div>
+          </div>
           <p class="polarity-instructions">
             Select two blocks, measure each with the caliper, then join opposite polarities.
           </p>
