@@ -277,6 +277,201 @@ h1 {
   text-align: right;
 }
 
+.polarity-panel {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid rgb(126 198 190 / 26%);
+  border-radius: 9px;
+  background: rgb(4 21 34 / 42%);
+}
+
+.polarity-panel[hidden] {
+  display: none;
+}
+
+.polarity-difficulty,
+.polarity-instructions {
+  margin: 0 0 8px;
+  color: #b8cbd1;
+  font-size: 0.8rem;
+}
+
+.polarity-difficulty {
+  color: var(--gold);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.polarity-tray {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.polarity-block-button {
+  min-width: 0;
+  min-height: 92px;
+  padding: 8px 5px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  border: 1px solid rgb(244 241 232 / 22%);
+  border-radius: 8px;
+  background: #0a263c;
+  color: var(--foam);
+  cursor: pointer;
+  font: inherit;
+  text-align: center;
+  touch-action: manipulation;
+}
+
+.polarity-block-button[data-polarity="positive"] {
+  border-color: rgb(105 207 195 / 55%);
+}
+
+.polarity-block-button[data-polarity="negative"] {
+  border-color: rgb(238 166 118 / 58%);
+}
+
+.polarity-block-button[aria-pressed="true"] {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+  background: #153b50;
+}
+
+.polarity-block-button:disabled {
+  cursor: default;
+  opacity: 0.72;
+}
+
+.polarity-mark {
+  font-size: 1.55rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.polarity-block-button[data-polarity="positive"] .polarity-mark,
+.bridge-piece[data-polarity="positive"] {
+  color: #8de4d1;
+}
+
+.polarity-block-button[data-polarity="negative"] .polarity-mark,
+.bridge-piece[data-polarity="negative"] {
+  color: #ffc28e;
+}
+
+.polarity-block-name {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.polarity-block-state {
+  color: #a9c0c7;
+  font-size: 0.65rem;
+}
+
+.polarity-block-button.is-measured .polarity-block-state {
+  color: #9ce2c2;
+}
+
+.pair-selection-status {
+  min-height: 2.5em;
+  margin: 9px 0 0;
+  color: #d8e5df;
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.completed-bridges {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.bridge-record {
+  padding: 4px 8px;
+  border: 1px solid rgb(137 224 187 / 42%);
+  border-radius: 99px;
+  background: rgb(37 111 88 / 20%);
+  color: #baf0d7;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.bridge-visual {
+  min-height: 54px;
+  margin: 8px auto 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, 330px);
+}
+
+.bridge-visual[hidden] {
+  display: none;
+}
+
+.bridge-piece {
+  width: 42%;
+  min-height: 36px;
+  padding: 8px 5px;
+  border: 1px solid rgb(244 241 232 / 45%);
+  border-radius: 6px;
+  background: linear-gradient(145deg, #16445c, #0a263c);
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.bridge-piece[data-polarity="positive"] {
+  background: linear-gradient(145deg, #164d55, #0a3039);
+}
+
+.bridge-piece[data-polarity="negative"] {
+  background: linear-gradient(145deg, #60412f, #382a26);
+}
+
+.bridge-joint {
+  z-index: 1;
+  color: var(--gold);
+  font-size: 1.4rem;
+  text-shadow: 0 0 12px rgb(237 199 119 / 55%);
+}
+
+.bridge-visual.is-locking .bridge-piece:first-child {
+  animation: bridge-lock-left 650ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+.bridge-visual.is-locking .bridge-piece:last-child {
+  animation: bridge-lock-right 650ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+.bridge-visual.is-locking .bridge-joint {
+  animation: bridge-lock-flash 650ms ease-out forwards;
+}
+
+.bridge-visual.is-stable .bridge-piece {
+  border-color: #a4ebca;
+  box-shadow: 0 0 14px rgb(137 224 187 / 30%);
+}
+
+.pair-button {
+  width: min(100%, 320px);
+  min-height: 44px;
+  margin: 8px auto 0;
+  display: block;
+}
+
+.pair-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 .measurement-readouts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -440,6 +635,10 @@ h1 {
 .training-panel.is-paused .measurement-result,
 .training-panel.is-paused .training-feedback,
 .training-panel.is-paused #measuredWidth {
+  animation-play-state: paused;
+}
+
+.training-panel.is-paused .bridge-visual.is-locking > * {
   animation-play-state: paused;
 }
 
@@ -827,6 +1026,43 @@ h1 {
   }
 }
 
+@keyframes bridge-lock-left {
+  from {
+    opacity: 0.65;
+    transform: translateX(-24px) rotate(-2deg);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0) rotate(0);
+  }
+}
+
+@keyframes bridge-lock-right {
+  from {
+    opacity: 0.65;
+    transform: translateX(24px) rotate(2deg);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0) rotate(0);
+  }
+}
+
+@keyframes bridge-lock-flash {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  50% {
+    color: #fff5bf;
+    text-shadow: 0 0 22px rgb(255 237 161 / 90%);
+    transform: scale(1.5);
+  }
+}
+
 @media (max-width: 650px) {
   body {
     padding: 20px 12px;
@@ -884,6 +1120,10 @@ h1 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .polarity-panel {
+    padding: 10px;
+  }
+
   .submit-measurement {
     grid-column: 1 / -1;
   }
@@ -900,6 +1140,16 @@ h1 {
 @media (max-width: 420px) {
   .game-header {
     flex-direction: column;
+  }
+
+  .training-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .polarity-tray {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .level-badge {

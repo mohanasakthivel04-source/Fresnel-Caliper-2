@@ -6,8 +6,23 @@
   const startScreen = document.getElementById("startScreen");
   const pauseButton = document.getElementById("pauseButton");
   const trainingPanel = document.getElementById("trainingPanel");
+  const trainingEyebrow = document.getElementById("trainingEyebrow");
+  const trainingTitle = document.getElementById("trainingTitle");
+  const trainingObjective = document.getElementById("trainingObjective");
+  const partIdentityLabel = document.getElementById("partIdentityLabel");
   const partCounter = document.getElementById("partCounter");
   const partShapeLabel = document.getElementById("partShapeLabel");
+  const polarityPanel = document.getElementById("polarityPanel");
+  const polarityDifficulty = document.getElementById("polarityDifficulty");
+  const polarityTray = document.getElementById("polarityTray");
+  const pairSelectionStatus = document.getElementById("pairSelectionStatus");
+  const completedBridges = document.getElementById("completedBridges");
+  const bridgeVisual = document.getElementById("bridgeVisual");
+  const bridgeLeft = document.getElementById("bridgeLeft");
+  const bridgeJoint = document.getElementById("bridgeJoint");
+  const bridgeRight = document.getElementById("bridgeRight");
+  const pairBlocksButton = document.getElementById("pairBlocksButton");
+  const caliperHelp = document.getElementById("caliperHelp");
   const targetWidthDisplay = document.getElementById("targetWidth");
   const measuredWidthDisplay = document.getElementById("measuredWidth");
   const trainingFeedback = document.getElementById("trainingFeedback");
@@ -20,9 +35,12 @@
   const jawIncreaseButton = document.getElementById("jawIncrease");
   const submitMeasurementButton = document.getElementById("submitMeasurement");
   const completionScreen = document.getElementById("completionScreen");
+  const completionTitle = document.getElementById("completionTitle");
   const finalScoreDisplay = document.getElementById("finalScore");
   const continueMessage = document.getElementById("continueMessage");
   const continueButton = document.getElementById("continueButton");
+  const completionEyebrow = document.getElementById("completionEyebrow");
+  const completionCopy = document.getElementById("completionCopy");
   const soundToggleButton = document.getElementById("soundToggleButton");
   const touchControls = document.getElementById("touchControls");
   const movementButtons = Array.from(document.querySelectorAll(".move-button"));
@@ -31,6 +49,7 @@
   const scoreValue = document.getElementById("scoreValue");
   const timerValue = document.getElementById("timerValue");
   const livesDisplay = document.getElementById("livesDisplay");
+  const missionName = document.getElementById("missionName");
   const progressPercent = document.getElementById("progressPercent");
   const levelProgress = document.getElementById("levelProgress");
   const levelProgressBar = document.getElementById("levelProgressBar");
@@ -46,8 +65,23 @@
     !(startScreen instanceof HTMLElement) ||
     !(pauseButton instanceof HTMLButtonElement) ||
     !(trainingPanel instanceof HTMLElement) ||
+    !(trainingEyebrow instanceof HTMLElement) ||
+    !(trainingTitle instanceof HTMLElement) ||
+    !(trainingObjective instanceof HTMLElement) ||
+    !(partIdentityLabel instanceof HTMLElement) ||
     !(partCounter instanceof HTMLElement) ||
     !(partShapeLabel instanceof HTMLElement) ||
+    !(polarityPanel instanceof HTMLElement) ||
+    !(polarityDifficulty instanceof HTMLElement) ||
+    !(polarityTray instanceof HTMLElement) ||
+    !(pairSelectionStatus instanceof HTMLElement) ||
+    !(completedBridges instanceof HTMLElement) ||
+    !(bridgeVisual instanceof HTMLElement) ||
+    !(bridgeLeft instanceof HTMLElement) ||
+    !(bridgeJoint instanceof HTMLElement) ||
+    !(bridgeRight instanceof HTMLElement) ||
+    !(pairBlocksButton instanceof HTMLButtonElement) ||
+    !(caliperHelp instanceof HTMLElement) ||
     !(targetWidthDisplay instanceof HTMLElement) ||
     !(measuredWidthDisplay instanceof HTMLElement) ||
     !(trainingFeedback instanceof HTMLElement) ||
@@ -60,9 +94,12 @@
     !(jawIncreaseButton instanceof HTMLButtonElement) ||
     !(submitMeasurementButton instanceof HTMLButtonElement) ||
     !(completionScreen instanceof HTMLElement) ||
+    !(completionTitle instanceof HTMLElement) ||
     !(finalScoreDisplay instanceof HTMLElement) ||
     !(continueMessage instanceof HTMLElement) ||
     !(continueButton instanceof HTMLButtonElement) ||
+    !(completionEyebrow instanceof HTMLElement) ||
+    !(completionCopy instanceof HTMLElement) ||
     !(soundToggleButton instanceof HTMLButtonElement) ||
     !(touchControls instanceof HTMLElement) ||
     movementButtons.length !== 2 ||
@@ -76,6 +113,7 @@
     !(scoreValue instanceof HTMLElement) ||
     !(timerValue instanceof HTMLElement) ||
     !(livesDisplay instanceof HTMLElement) ||
+    !(missionName instanceof HTMLElement) ||
     !(progressPercent instanceof HTMLElement) ||
     !(levelProgress instanceof HTMLElement) ||
     !(levelProgressBar instanceof HTMLElement) ||
@@ -143,8 +181,42 @@
     { widthMm: 18.5, color: "#65869a", shape: "triangle", label: "Triangular prism" },
     { widthMm: 25, color: "#b17a54", shape: "hexagon", label: "Hexagonal prism" },
   ];
+  const polarityObjectives = [
+    {
+      title: "Tidegate Span",
+      difficulty: "Foundation · choose two opposing fields.",
+      blocks: [
+        { id: "beacon", polarity: "positive", widthMm: 10, shape: "hexagon", label: "Beacon stone" },
+        { id: "tideglass", polarity: "negative", widthMm: 10.5, shape: "cylinder", label: "Tideglass prism" },
+        { id: "shoal", polarity: "positive", widthMm: 14, shape: "triangle", label: "Shoal block" },
+      ],
+    },
+    {
+      title: "Crosswind Span",
+      difficulty: "Crosswind · block widths are offset.",
+      blocks: [
+        { id: "anchor", polarity: "negative", widthMm: 15.5, shape: "hexagon", label: "Anchor prism" },
+        { id: "signal", polarity: "positive", widthMm: 17, shape: "triangle", label: "Signal prism" },
+        { id: "breakwater", polarity: "negative", widthMm: 13.5, shape: "cylinder", label: "Breakwater stone" },
+      ],
+    },
+    {
+      title: "Stormbreak Crossing",
+      difficulty: "Stormbreak · compare close-width decoys.",
+      blocks: [
+        { id: "lighthouse", polarity: "positive", widthMm: 22, shape: "hexagon", label: "Lighthouse prism" },
+        { id: "deepwater", polarity: "negative", widthMm: 24.5, shape: "cylinder", label: "Deepwater stone" },
+        { id: "shoalcrest", polarity: "positive", widthMm: 22.5, shape: "triangle", label: "Shoalcrest block" },
+      ],
+    },
+  ];
   let currentPartIndex = 0;
   let partTransitioning = false;
+  let level2ObjectiveIndex = 0;
+  let selectedPolarityBlockIds = [];
+  let measuredPolarityBlockIds = new Set();
+  let activePolarityBlockId = null;
+  let polarityBridgeAnimating = false;
   let jawOpeningMm = trainingParts[0].widthMm + 1.5;
   let renderedJawOpeningMm = jawOpeningMm;
   let partArrivalProgress = 1;
@@ -476,7 +548,210 @@
     return trainingParts[currentPartIndex] || null;
   }
 
+  function getCurrentPolarityObjective() {
+    return polarityObjectives[level2ObjectiveIndex] || null;
+  }
+
+  function getPolarityBlock(blockId) {
+    const objective = getCurrentPolarityObjective();
+    return objective
+      ? objective.blocks.find((block) => block.id === blockId) || null
+      : null;
+  }
+
+  function getActivePolarityBlock() {
+    return activePolarityBlockId
+      ? getPolarityBlock(activePolarityBlockId)
+      : null;
+  }
+
+  function areSelectedPolarityBlocksMeasured() {
+    return (
+      selectedPolarityBlockIds.length === 2 &&
+      selectedPolarityBlockIds.every((blockId) =>
+        measuredPolarityBlockIds.has(blockId),
+      )
+    );
+  }
+
+  function updatePolarityControls() {
+    const canInteract =
+      currentLevel === 2 &&
+      gameState === GAME_STATE.PLAYING &&
+      !polarityBridgeAnimating;
+    for (const button of polarityTray.querySelectorAll(".polarity-block-button")) {
+      button.disabled = !canInteract;
+    }
+    pairBlocksButton.disabled =
+      !canInteract || !areSelectedPolarityBlocksMeasured();
+  }
+
+  function renderPolarityTray() {
+    const objective = getCurrentPolarityObjective();
+    polarityTray.replaceChildren();
+    if (!objective) {
+      updatePolarityControls();
+      return;
+    }
+
+    for (const block of objective.blocks) {
+      const isSelected = selectedPolarityBlockIds.includes(block.id);
+      const isMeasured = measuredPolarityBlockIds.has(block.id);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `polarity-block-button${isMeasured ? " is-measured" : ""}`;
+      button.dataset.blockId = block.id;
+      button.dataset.polarity = block.polarity;
+      button.setAttribute("aria-pressed", String(isSelected));
+      button.setAttribute(
+        "aria-label",
+        `${block.label}, ${block.polarity} polarity, ${block.widthMm.toFixed(1)} millimeters, ${isMeasured ? "measured" : "not measured"}`,
+      );
+
+      const mark = document.createElement("span");
+      mark.className = "polarity-mark";
+      mark.setAttribute("aria-hidden", "true");
+      mark.textContent = block.polarity === "positive" ? "+" : "−";
+      const name = document.createElement("span");
+      name.className = "polarity-block-name";
+      name.textContent = block.label;
+      const state = document.createElement("span");
+      state.className = "polarity-block-state";
+      state.textContent = isMeasured ? "Measured" : "Select to measure";
+      button.append(mark, name, state);
+      polarityTray.append(button);
+    }
+
+    updatePolarityControls();
+  }
+
+  function renderPolaritySelectionStatus() {
+    const selectedBlocks = selectedPolarityBlockIds
+      .map((blockId) => getPolarityBlock(blockId))
+      .filter(Boolean);
+    const measuredCount = selectedBlocks.filter((block) =>
+      measuredPolarityBlockIds.has(block.id),
+    ).length;
+
+    if (selectedBlocks.length === 0) {
+      pairSelectionStatus.textContent = "Select two blocks from the tray.";
+    } else if (selectedBlocks.length === 1) {
+      const block = selectedBlocks[0];
+      const mark = block.polarity === "positive" ? "+" : "−";
+      pairSelectionStatus.textContent =
+        `Selected ${mark} ${block.label}. Select one more block.`;
+    } else if (measuredCount < 2) {
+      pairSelectionStatus.textContent =
+        `Selected ${measuredCount} of 2 blocks measured. Use the caliper on each block.`;
+    } else {
+      pairSelectionStatus.textContent =
+        "Both blocks measured. Join them when their polarities are opposite.";
+    }
+
+    updatePolarityControls();
+  }
+
+  function setActivePolarityBlock(blockId) {
+    activePolarityBlockId = blockId;
+    const block = getActivePolarityBlock();
+    if (block && !measuredPolarityBlockIds.has(block.id)) {
+      jawOpeningMm = block.widthMm + 1.5;
+      renderedJawOpeningMm = jawOpeningMm;
+    }
+    measurementResult.hidden = true;
+    measurementResult.classList.remove("feedback-success", "feedback-error");
+    measuredWidthDisplay.classList.remove("jaw-adjusted");
+  }
+
+  function selectPolarityBlock(blockId) {
+    if (
+      gameState !== GAME_STATE.PLAYING ||
+      currentLevel !== 2 ||
+      polarityBridgeAnimating
+    ) {
+      return;
+    }
+
+    const block = getPolarityBlock(blockId);
+    if (!block) {
+      return;
+    }
+
+    const selectedIndex = selectedPolarityBlockIds.indexOf(blockId);
+    if (selectedIndex >= 0) {
+      selectedPolarityBlockIds.splice(selectedIndex, 1);
+      if (activePolarityBlockId === blockId) {
+        activePolarityBlockId =
+          selectedPolarityBlockIds.find(
+            (selectedId) => !measuredPolarityBlockIds.has(selectedId),
+          ) || null;
+        setActivePolarityBlock(activePolarityBlockId);
+      }
+    } else if (selectedPolarityBlockIds.length < 2) {
+      selectedPolarityBlockIds.push(blockId);
+      if (!measuredPolarityBlockIds.has(blockId) && !activePolarityBlockId) {
+        setActivePolarityBlock(blockId);
+      }
+    } else {
+      pairSelectionStatus.textContent =
+        "Choose only two blocks. Deselect one before choosing another.";
+      return;
+    }
+
+    if (
+      !activePolarityBlockId ||
+      !selectedPolarityBlockIds.includes(activePolarityBlockId)
+    ) {
+      const nextBlockId =
+        selectedPolarityBlockIds.find(
+          (selectedId) => !measuredPolarityBlockIds.has(selectedId),
+        ) || null;
+      if (nextBlockId !== activePolarityBlockId) {
+        setActivePolarityBlock(nextBlockId);
+      }
+    }
+
+    renderTrainingReadouts();
+    renderPolarityTray();
+    const selectedButton = Array.from(
+      polarityTray.querySelectorAll(".polarity-block-button"),
+    ).find((button) => button.dataset.blockId === blockId);
+    if (selectedButton) {
+      selectedButton.focus({ preventScroll: true });
+    }
+    setCaliperControlsEnabled(gameState === GAME_STATE.PLAYING);
+    renderPolaritySelectionStatus();
+  }
+
   function renderTrainingReadouts() {
+    if (currentLevel === 2) {
+      const objective = getCurrentPolarityObjective();
+      const block = getActivePolarityBlock();
+      if (!objective) {
+        partCounter.textContent =
+          `${polarityObjectives.length} / ${polarityObjectives.length} bridges complete`;
+        partShapeLabel.textContent = "All polarity pairs stable";
+        targetWidthDisplay.textContent = "Complete";
+        measuredWidthDisplay.textContent = "--";
+        return;
+      }
+
+      partCounter.textContent =
+        `Objective ${level2ObjectiveIndex + 1} of ${polarityObjectives.length}`;
+      partShapeLabel.textContent = block
+        ? `${block.polarity === "positive" ? "Positive (+)" : "Negative (−)"} · ${block.label}`
+        : "Choose a block";
+      targetWidthDisplay.textContent = block
+        ? `${block.widthMm.toFixed(1)} mm`
+        : selectedPolarityBlockIds.length === 2
+          ? "Ready to pair"
+          : "Choose block";
+      measuredWidthDisplay.textContent = block
+        ? `${jawOpeningMm.toFixed(1)} mm`
+        : "--";
+      return;
+    }
+
     const part = getCurrentTrainingPart();
     if (!part) {
       partCounter.textContent = `${trainingParts.length} / ${trainingParts.length} complete`;
@@ -519,13 +794,23 @@
   }
 
   function setCaliperControlsEnabled(enabled) {
-    jawDecreaseButton.disabled = !enabled;
-    jawIncreaseButton.disabled = !enabled;
-    submitMeasurementButton.disabled = !enabled || partTransitioning;
+    const hasActiveBlock =
+      currentLevel === 1
+        ? Boolean(getCurrentTrainingPart())
+        : Boolean(getActivePolarityBlock());
+    jawDecreaseButton.disabled = !enabled || !hasActiveBlock;
+    jawIncreaseButton.disabled = !enabled || !hasActiveBlock;
+    submitMeasurementButton.disabled =
+      !enabled || !hasActiveBlock || partTransitioning;
+    updatePolarityControls();
   }
 
   function adjustJaws(direction) {
-    if (gameState !== GAME_STATE.PLAYING || !getCurrentTrainingPart()) {
+    if (
+      gameState !== GAME_STATE.PLAYING ||
+      (currentLevel === 1 && !getCurrentTrainingPart()) ||
+      (currentLevel === 2 && !getActivePolarityBlock())
+    ) {
       return;
     }
 
@@ -540,8 +825,231 @@
     measuredWidthDisplay.classList.add("jaw-adjusted");
   }
 
+  function renderPolarityObjective() {
+    const objective = getCurrentPolarityObjective();
+    if (!objective) {
+      return;
+    }
+
+    selectedPolarityBlockIds = [objective.blocks[0].id];
+    measuredPolarityBlockIds = new Set();
+    activePolarityBlockId = objective.blocks[0].id;
+    polarityBridgeAnimating = false;
+    partTransitioning = false;
+    partArrivalProgress = 1;
+    polarityDifficulty.textContent =
+      `Objective ${level2ObjectiveIndex + 1} · ${objective.title} — ${objective.difficulty}`;
+    bridgeVisual.hidden = true;
+    bridgeVisual.classList.remove("is-locking", "is-stable");
+    bridgeLeft.removeAttribute("data-polarity");
+    bridgeRight.removeAttribute("data-polarity");
+    bridgeLeft.textContent = "";
+    bridgeRight.textContent = "";
+    setActivePolarityBlock(activePolarityBlockId);
+    renderTrainingReadouts();
+    renderPolarityTray();
+    renderPolaritySelectionStatus();
+    const activeButton = Array.from(
+      polarityTray.querySelectorAll(".polarity-block-button"),
+    ).find((button) => button.dataset.blockId === activePolarityBlockId);
+    if (activeButton) {
+      activeButton.focus({ preventScroll: true });
+    }
+    setCaliperControlsEnabled(gameState === GAME_STATE.PLAYING);
+  }
+
+  function showLevelCompletion(eyebrow, title, copy, nextMessage, buttonLabel) {
+    gameState = GAME_STATE.LEVEL_COMPLETE;
+    stopCountdown();
+    clearMovementInputs();
+    polarityBridgeAnimating = false;
+    playLevelCompletionSound();
+    trainingPanel.classList.remove("is-paused");
+    pauseButton.hidden = true;
+    touchControls.hidden = true;
+    setCaliperControlsEnabled(false);
+    completionEyebrow.textContent = eyebrow;
+    completionTitle.textContent = title;
+    completionCopy.textContent = copy;
+    finalScoreDisplay.textContent = String(score);
+    continueMessage.textContent = nextMessage;
+    continueButton.disabled = false;
+    continueButton.textContent = buttonLabel;
+    completionScreen.hidden = false;
+    continueButton.focus();
+  }
+
+  function endGameForNoLives() {
+    gameState = GAME_STATE.GAME_OVER;
+    stopCountdown();
+    clearMovementInputs();
+    pauseAudio();
+    trainingPanel.classList.remove("is-paused");
+    pauseButton.hidden = true;
+    touchControls.hidden = true;
+    setCaliperControlsEnabled(false);
+    setTrainingFeedback("No lives remain. Training is over.", false);
+    setGameStatus("Training over - no lives remain.");
+  }
+
+  function submitPolarityMeasurement() {
+    const block = getActivePolarityBlock();
+    if (!block || measuredPolarityBlockIds.has(block.id)) {
+      return;
+    }
+
+    const difference = Math.abs(jawOpeningMm - block.widthMm);
+    const isAccurate = difference <= MEASUREMENT_TOLERANCE_MM;
+    showMeasurementResult(block, jawOpeningMm, isAccurate);
+
+    if (!isAccurate) {
+      playErrorSound();
+      updateLives(playerLives - 1);
+      if (playerLives === 0) {
+        endGameForNoLives();
+        return;
+      }
+
+      setTrainingFeedback(
+        `Not within ±${MEASUREMENT_TOLERANCE_MM.toFixed(1)} mm. ` +
+          `${difference.toFixed(1)} mm off; one life lost. Adjust and try again.`,
+        false,
+      );
+      setGameStatus("Block measurement needs adjustment");
+      return;
+    }
+
+    playSuccessSound();
+    measuredPolarityBlockIds.add(block.id);
+    const nextBlockId = selectedPolarityBlockIds.find(
+      (selectedId) =>
+        selectedId !== block.id && !measuredPolarityBlockIds.has(selectedId),
+    );
+    setActivePolarityBlock(nextBlockId || null);
+    renderTrainingReadouts();
+    renderPolarityTray();
+    renderPolaritySelectionStatus();
+    setCaliperControlsEnabled(true);
+    setTrainingFeedback(
+      nextBlockId
+        ? `${block.label} measured. Measure the second selected block.`
+        : `${block.label} measured. Select and measure a second block, then pair them.`,
+      true,
+    );
+    setGameStatus("Block measurement accepted");
+  }
+
+  function pairSelectedPolarityBlocks() {
+    if (
+      gameState !== GAME_STATE.PLAYING ||
+      currentLevel !== 2 ||
+      polarityBridgeAnimating ||
+      !areSelectedPolarityBlocksMeasured()
+    ) {
+      return;
+    }
+
+    const blocks = selectedPolarityBlockIds.map((blockId) =>
+      getPolarityBlock(blockId),
+    );
+    if (blocks.some((block) => !block)) {
+      return;
+    }
+
+    const [firstBlock, secondBlock] = blocks;
+    if (firstBlock.polarity === secondBlock.polarity) {
+      playErrorSound();
+      pairSelectionStatus.textContent =
+        "Same polarity blocks repel. Swap one block for an opposite polarity.";
+      setTrainingFeedback(
+        "Same polarity rejected. Choose one block with the opposite sign.",
+        false,
+      );
+      setGameStatus("Opposite polarities are required");
+      return;
+    }
+
+    polarityBridgeAnimating = true;
+    bridgeLeft.dataset.polarity = firstBlock.polarity;
+    bridgeRight.dataset.polarity = secondBlock.polarity;
+    bridgeLeft.textContent =
+      `${firstBlock.polarity === "positive" ? "+" : "−"} ${firstBlock.label}`;
+    bridgeRight.textContent =
+      `${secondBlock.polarity === "positive" ? "+" : "−"} ${secondBlock.label}`;
+    bridgeVisual.setAttribute(
+      "aria-label",
+      `${firstBlock.polarity} and ${secondBlock.polarity} blocks joining`,
+    );
+    bridgeVisual.hidden = false;
+    bridgeVisual.classList.remove("is-stable");
+    bridgeVisual.classList.remove("is-locking");
+    void bridgeVisual.offsetWidth;
+    bridgeVisual.classList.add("is-locking");
+    updatePolarityControls();
+    setTrainingFeedback("Opposite polarities detected. Locking the bridge…", true);
+    setGameStatus("Bridge locking into place");
+  }
+
+  function finishPolarityBridge(event) {
+    if (
+      event.target !== bridgeJoint ||
+      event.animationName !== "bridge-lock-flash" ||
+      !polarityBridgeAnimating ||
+      gameState !== GAME_STATE.PLAYING ||
+      currentLevel !== 2
+    ) {
+      return;
+    }
+
+    polarityBridgeAnimating = false;
+    bridgeVisual.classList.remove("is-locking");
+    bridgeVisual.classList.add("is-stable");
+    const objectiveNumber = level2ObjectiveIndex + 1;
+    const record = document.createElement("span");
+    record.className = "bridge-record";
+    record.setAttribute("role", "listitem");
+    record.textContent = `Bridge ${objectiveNumber}: + ↔ −`;
+    completedBridges.append(record);
+    score += 100;
+    renderScore();
+    level2ObjectiveIndex += 1;
+    updateLevelProgress(
+      (level2ObjectiveIndex / polarityObjectives.length) * 100,
+    );
+
+    if (level2ObjectiveIndex === polarityObjectives.length) {
+      renderTrainingReadouts();
+      setTrainingFeedback("All three polarity bridges are stable. Level 2 complete!", true);
+      setGameStatus("Polarity Challenge complete!");
+      showLevelCompletion(
+        "Level 2 · Polarity Challenge",
+        "Polarity Challenge Complete!",
+        "All three opposite-polarity bridges are stable. The coast is secure.",
+        "Level 3 will be available in a future phase.",
+        "Continue",
+      );
+      return;
+    }
+
+    const nextObjective = getCurrentPolarityObjective();
+    renderPolarityObjective();
+    setTrainingFeedback(
+      `Bridge ${objectiveNumber} is stable. Next: ${nextObjective.title}.`,
+      true,
+    );
+    setGameStatus("Bridge complete. Continue the polarity challenge.");
+  }
+
   function submitMeasurement() {
-    if (gameState !== GAME_STATE.PLAYING || partTransitioning) {
+    if (gameState !== GAME_STATE.PLAYING) {
+      return;
+    }
+
+    if (currentLevel === 2) {
+      submitPolarityMeasurement();
+      return;
+    }
+    if (partTransitioning) {
       return;
     }
 
@@ -562,22 +1070,16 @@
       updateLevelProgress((currentPartIndex / trainingParts.length) * 100);
 
       if (currentPartIndex === trainingParts.length) {
-        gameState = GAME_STATE.LEVEL_COMPLETE;
-        stopCountdown();
-        clearMovementInputs();
-        playLevelCompletionSound();
-        pauseButton.hidden = true;
-        touchControls.hidden = true;
-        setCaliperControlsEnabled(false);
         renderTrainingReadouts();
         setTrainingFeedback("All three parts measured correctly. Level 1 complete!", true);
         setGameStatus("Level 1 Complete!");
-        finalScoreDisplay.textContent = String(score);
-        continueMessage.textContent = "More lighthouse missions are coming soon.";
-        continueButton.disabled = false;
-        continueButton.textContent = "Continue";
-        completionScreen.hidden = false;
-        continueButton.focus();
+        showLevelCompletion(
+          "Level 1 · Beacon-Prism Caliper",
+          "Training Complete!",
+          "Every prism measured true. The lighthouse keeper is proud of you.",
+          "Continue to Level 2: Polarity Challenge.",
+          "Continue to Level 2",
+        );
         return;
       }
 
@@ -598,15 +1100,7 @@
     playErrorSound();
     updateLives(playerLives - 1);
     if (playerLives === 0) {
-      gameState = GAME_STATE.GAME_OVER;
-      stopCountdown();
-      clearMovementInputs();
-      pauseAudio();
-      pauseButton.hidden = true;
-      touchControls.hidden = true;
-      setCaliperControlsEnabled(false);
-      setTrainingFeedback("No lives remain. Training is over.", false);
-      setGameStatus("Training over - no lives remain.");
+      endGameForNoLives();
       return;
     }
 
@@ -769,7 +1263,22 @@
       return;
     }
 
-    if (SUBMIT_KEYS.has(key) && !event.repeat && !(event.target instanceof HTMLButtonElement)) {
+    if (
+      SUBMIT_KEYS.has(key) &&
+      !event.repeat &&
+      !(event.target instanceof HTMLButtonElement)
+    ) {
+      event.preventDefault();
+      submitMeasurement();
+      return;
+    }
+
+    if (
+      key === "enter" &&
+      !event.repeat &&
+      event.target instanceof HTMLButtonElement &&
+      event.target.classList.contains("polarity-block-button")
+    ) {
       event.preventDefault();
       submitMeasurement();
     }
@@ -901,7 +1410,20 @@
     const panelY = 142;
     const panelWidth = 620;
     const panelHeight = 210;
-    const part = getCurrentTrainingPart();
+    const part =
+      currentLevel === 1
+        ? getCurrentTrainingPart()
+        : getActivePolarityBlock();
+    const objective =
+      currentLevel === 2 ? getCurrentPolarityObjective() : null;
+    const displayPart =
+      part && currentLevel === 2
+        ? {
+            ...part,
+            color:
+              part.polarity === "positive" ? "#398f88" : "#ae684c",
+          }
+        : part;
     const fontScale = CANVAS_WIDTH / Math.max(canvas.clientWidth, 1);
     const fontSize = (size) => size * fontScale;
     const compactLayout = canvas.clientWidth < 520;
@@ -940,7 +1462,13 @@
     context.fillStyle = "#edc777";
     context.font = `700 ${fontSize(compactLayout ? 12 : 14)}px 'Segoe UI', Tahoma, sans-serif`;
     context.fillText(
-      compactLayout ? "PRISM CALIPER" : "LEVEL 1  /  BEACON-PRISM CALIPER",
+      compactLayout
+        ? currentLevel === 1
+          ? "PRISM CALIPER"
+          : "POLARITY CALIPER"
+        : currentLevel === 1
+          ? "LEVEL 1  /  BEACON-PRISM CALIPER"
+          : "LEVEL 2  /  POLARITY CHALLENGE",
       panelX + 18,
       panelY + 22,
     );
@@ -948,11 +1476,17 @@
     context.fillStyle = "#c3d4d6";
     context.font = `${fontSize(compactLayout ? 10 : 12)}px 'Segoe UI', Tahoma, sans-serif`;
     context.fillText(
-      part
-        ? compactLayout
-          ? `PART ${currentPartIndex + 1}/${trainingParts.length}`
-          : `PART ${currentPartIndex + 1} OF ${trainingParts.length}`
-        : "TRAINING COMPLETE",
+      currentLevel === 1
+        ? part
+          ? compactLayout
+            ? `PART ${currentPartIndex + 1}/${trainingParts.length}`
+            : `PART ${currentPartIndex + 1} OF ${trainingParts.length}`
+          : "TRAINING COMPLETE"
+        : objective
+          ? compactLayout
+            ? `PAIR ${level2ObjectiveIndex + 1}/${polarityObjectives.length}`
+            : `OBJECTIVE ${level2ObjectiveIndex + 1} OF ${polarityObjectives.length}`
+          : "BRIDGES COMPLETE",
       panelX + panelWidth - 18,
       panelY + 22,
     );
@@ -961,7 +1495,15 @@
       context.textAlign = "center";
       context.fillStyle = "#f4e4bc";
       context.font = `600 ${fontSize(21)}px Georgia, 'Times New Roman', serif`;
-      context.fillText("All training parts measured", CALIPER_CENTER_X, panelY + 112);
+      context.fillText(
+        currentLevel === 1
+          ? "All training parts measured"
+          : objective
+            ? "PAIR READY"
+            : "All polarity bridges are stable",
+        CALIPER_CENTER_X,
+        panelY + 112,
+      );
       context.restore();
       return;
     }
@@ -1057,7 +1599,15 @@
     const partLeft = CALIPER_CENTER_X - partWidthPixels / 2 + arrivalOffset;
     const partY = 266;
     const partHeight = 28;
-    drawPrism(part, partLeft, partY, partWidthPixels, partHeight, fontSize, compactLayout);
+    drawPrism(
+      displayPart,
+      partLeft,
+      partY,
+      partWidthPixels,
+      partHeight,
+      fontSize,
+      compactLayout,
+    );
     drawMeasurementIndicator(leftJawX, rightJawX, aligned, fontSize, compactLayout);
     drawCaliperJaw(leftJawX, "left", aligned);
     drawCaliperJaw(rightJawX, "right", aligned);
@@ -1150,7 +1700,11 @@
     context.shadowColor = "rgb(4 20 34 / 85%)";
     context.shadowBlur = 4;
     context.font = `700 ${fontSize(compactLayout ? 9 : 12)}px 'Segoe UI', Tahoma, sans-serif`;
-    context.fillText(`${part.widthMm.toFixed(1)} mm`, x + width / 2, y + height / 2);
+    context.fillText(
+      `${part.polarity ? (part.polarity === "positive" ? "+" : "−") + " " : ""}${part.widthMm.toFixed(1)} mm`,
+      x + width / 2,
+      y + height / 2,
+    );
     context.restore();
   }
 
@@ -1744,6 +2298,58 @@
     }
   }
 
+  function startLevelTwo() {
+    if (gameState !== GAME_STATE.LEVEL_COMPLETE || currentLevel !== 1) {
+      return;
+    }
+
+    currentLevel = 2;
+    gameState = GAME_STATE.PLAYING;
+    currentPartIndex = 0;
+    partTransitioning = false;
+    level2ObjectiveIndex = 0;
+    selectedPolarityBlockIds = [];
+    measuredPolarityBlockIds = new Set();
+    activePolarityBlockId = null;
+    polarityBridgeAnimating = false;
+    levelValue.textContent = `Level ${currentLevel} / 5`;
+    missionName.textContent = "Polarity Challenge";
+    caliperHelp.textContent =
+      "Move: A/D or arrows · Select blocks: Space · Close jaws: W/↑ · Open jaws: S/↓ · Measure: Enter";
+    canvas.setAttribute(
+      "aria-label",
+      "Animated coastal lighthouse with Level 2 polarity blocks and explorer",
+    );
+    trainingPanel.setAttribute("aria-label", "Level 2 Polarity Challenge");
+    trainingEyebrow.textContent = "Level 2 Objective";
+    trainingTitle.textContent = "Polarity Challenge";
+    trainingObjective.textContent =
+      "Measure two selected blocks within ±0.5 mm, then join opposite polarities.";
+    partIdentityLabel.textContent = "Selected polarity block";
+    polarityPanel.hidden = false;
+    completedBridges.replaceChildren();
+    bridgeVisual.hidden = true;
+    bridgeVisual.classList.remove("is-locking", "is-stable");
+    completionScreen.hidden = true;
+    trainingPanel.hidden = false;
+    trainingPanel.classList.remove("is-paused");
+    measurementResult.hidden = true;
+    measurementResult.classList.remove("feedback-success", "feedback-error");
+    trainingFeedback.classList.remove("feedback-success", "feedback-error");
+    trainingFeedback.textContent =
+      "Measure both selected blocks, then join a positive and a negative block.";
+    remainingSeconds = 120;
+    renderTimer();
+    updateLevelProgress(0);
+    pauseButton.hidden = false;
+    pauseButton.textContent = "Pause";
+    touchControls.hidden = false;
+    setGameStatus("Polarity Challenge: pair opposite blocks.");
+    renderPolarityObjective();
+    startCountdown();
+    activateAudio(playPartArrivalSound);
+  }
+
   function startGame() {
     if (gameState !== GAME_STATE.MENU) {
       return;
@@ -1835,12 +2441,29 @@
   startButton.addEventListener("click", startGame);
   pauseButton.addEventListener("click", togglePause);
   soundToggleButton.addEventListener("click", toggleSound);
+  polarityTray.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) {
+      return;
+    }
+
+    const button = event.target.closest(".polarity-block-button");
+    if (button instanceof HTMLButtonElement) {
+      selectPolarityBlock(button.dataset.blockId);
+    }
+  });
+  pairBlocksButton.addEventListener("click", pairSelectedPolarityBlocks);
+  bridgeVisual.addEventListener("animationend", finishPolarityBridge);
   continueButton.addEventListener("click", () => {
     if (gameState !== GAME_STATE.LEVEL_COMPLETE) {
       return;
     }
 
-    continueMessage.textContent = "Level 2 will be available in a future phase.";
+    if (currentLevel === 1) {
+      startLevelTwo();
+      return;
+    }
+
+    continueMessage.textContent = "Level 3 will be available in a future phase.";
     continueButton.disabled = true;
   });
 

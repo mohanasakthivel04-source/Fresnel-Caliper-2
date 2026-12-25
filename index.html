@@ -45,7 +45,7 @@
           </article>
           <article class="hud-card">
             <span class="hud-label">Mission</span>
-            <strong class="hud-value hud-mission">Caliper Training</strong>
+            <strong id="missionName" class="hud-value hud-mission">Caliper Training</strong>
           </article>
         </div>
 
@@ -109,18 +109,47 @@
       >
         <div class="training-heading">
           <div>
-            <p class="training-eyebrow">Level 1 Objective</p>
-            <h2>Caliper Training</h2>
+            <p id="trainingEyebrow" class="training-eyebrow">Level 1 Objective</p>
+            <h2 id="trainingTitle">Caliper Training</h2>
           </div>
           <strong id="partCounter" class="part-counter">Part 1 of 3</strong>
         </div>
-        <p class="training-objective">
+        <p id="trainingObjective" class="training-objective">
           Measure all three beacon prisms within <strong>±0.5 mm</strong>.
         </p>
         <div class="part-identity">
-          <span>Incoming beacon prism</span>
+          <span id="partIdentityLabel">Incoming beacon prism</span>
           <strong id="partShapeLabel">Fluted glass cylinder</strong>
         </div>
+        <section id="polarityPanel" class="polarity-panel" aria-label="Polarity block pairing" hidden>
+          <p id="polarityDifficulty" class="polarity-difficulty"></p>
+          <p class="polarity-instructions">
+            Select two blocks, measure each with the caliper, then join opposite polarities.
+          </p>
+          <div
+            id="polarityTray"
+            class="polarity-tray"
+            role="group"
+            aria-label="Polarity block tray"
+          ></div>
+          <p id="pairSelectionStatus" class="pair-selection-status" aria-live="polite">
+            Select two blocks from the tray.
+          </p>
+          <div
+            id="completedBridges"
+            class="completed-bridges"
+            role="list"
+            aria-label="Completed stable bridges"
+          ></div>
+          <div id="bridgeVisual" class="bridge-visual" aria-label="Blocks locking together" hidden>
+            <div id="bridgeLeft" class="bridge-piece"></div>
+            <span id="bridgeJoint" class="bridge-joint" aria-hidden="true">✦</span>
+            <div id="bridgeRight" class="bridge-piece"></div>
+          </div>
+          <button id="pairBlocksButton" class="game-button pair-button" type="button" disabled>
+            Join Opposite Blocks
+          </button>
+        </section>
         <div class="measurement-readouts" aria-live="polite">
           <div class="measurement-readout">
             <span>Target Part Width</span>
@@ -144,7 +173,7 @@
           <span aria-hidden="true">25</span>
           <span aria-hidden="true">30 mm</span>
         </div>
-        <p class="caliper-help">
+        <p id="caliperHelp" class="caliper-help">
           Move: A/D or ←/→ · W/↑ close jaws · S/↓ open jaws · Enter submit
         </p>
         <div class="caliper-controls" role="group" aria-label="Caliper controls">
@@ -249,9 +278,9 @@
       hidden
     >
       <div class="completion-card">
-        <p class="completion-eyebrow">Level 1 · Beacon-Prism Caliper</p>
+        <p id="completionEyebrow" class="completion-eyebrow">Level 1 · Beacon-Prism Caliper</p>
         <h2 id="completionTitle">Training Complete!</h2>
-        <p class="completion-copy">
+        <p id="completionCopy" class="completion-copy">
           Every prism measured true. The lighthouse keeper is proud of you.
         </p>
         <div class="final-score">
