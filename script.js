@@ -15,6 +15,10 @@
   const partShapeLabel = document.getElementById("partShapeLabel");
   const polarityPanel = document.getElementById("polarityPanel");
   const polarityDifficulty = document.getElementById("polarityDifficulty");
+  const polarityInstructions = document.getElementById("polarityInstructions");
+  const assemblyStatus = document.getElementById("assemblyStatus");
+  const assemblyProgressLabel = document.getElementById("assemblyProgressLabel");
+  const assemblyRequirements = document.getElementById("assemblyRequirements");
   const fogIndicator = document.getElementById("fogIndicator");
   const fogIndicatorLabel = document.getElementById("fogIndicatorLabel");
   const fogStatus = document.getElementById("fogStatus");
@@ -86,6 +90,10 @@
     !(partShapeLabel instanceof HTMLElement) ||
     !(polarityPanel instanceof HTMLElement) ||
     !(polarityDifficulty instanceof HTMLElement) ||
+    !(polarityInstructions instanceof HTMLElement) ||
+    !(assemblyStatus instanceof HTMLElement) ||
+    !(assemblyProgressLabel instanceof HTMLElement) ||
+    !(assemblyRequirements instanceof HTMLElement) ||
     !(fogIndicator instanceof HTMLElement) ||
     !(fogIndicatorLabel instanceof HTMLElement) ||
     !(fogStatus instanceof HTMLElement) ||
@@ -269,32 +277,32 @@
   const levelFourAssemblies = [
     {
       title: "Harbor Arch",
-      difficulty: "Tight tolerances · two measured connections form one span.",
+      difficulty: "Harbor alignment · identify each marked partner before locking.",
       blocks: [
-        { id: "harbor-crown", polarity: "positive", widthMm: 8.5, toleranceMm: 0.3, shape: "hexagon", label: "Harbor crown" },
-        { id: "harbor-pier", polarity: "negative", widthMm: 12.5, toleranceMm: 0.3, shape: "cylinder", label: "North pier" },
-        { id: "harbor-keystone", polarity: "positive", widthMm: 18, toleranceMm: 0.2, shape: "triangle", label: "Keystone prism" },
-        { id: "harbor-anchor", polarity: "negative", widthMm: 24, toleranceMm: 0.2, shape: "hexagon", label: "Anchor stone" },
+        { id: "harbor-crown", polarity: "positive", widthMm: 8.5, toleranceMm: 0.3, link: 1, shape: "hexagon", label: "Harbor crown" },
+        { id: "harbor-pier", polarity: "negative", widthMm: 12.5, toleranceMm: 0.3, link: 1, shape: "cylinder", label: "North pier" },
+        { id: "harbor-keystone", polarity: "positive", widthMm: 18, toleranceMm: 0.2, link: 2, shape: "triangle", label: "Keystone prism" },
+        { id: "harbor-anchor", polarity: "negative", widthMm: 24, toleranceMm: 0.2, link: 2, shape: "hexagon", label: "Anchor stone" },
       ],
     },
     {
       title: "Crosscurrent Span",
-      difficulty: "Offset widths · verify each prism before locking.",
+      difficulty: "Crosscurrent · exact-match every prism before pairing.",
       blocks: [
-        { id: "current-flare", polarity: "positive", widthMm: 10.5, toleranceMm: 0.2, shape: "triangle", label: "Flare prism" },
-        { id: "current-buttress", polarity: "negative", widthMm: 15, toleranceMm: 0.3, shape: "hexagon", label: "Sea buttress" },
-        { id: "current-lantern", polarity: "positive", widthMm: 21.5, toleranceMm: 0.2, shape: "cylinder", label: "Lantern glass" },
-        { id: "current-breaker", polarity: "negative", widthMm: 27, toleranceMm: 0.2, shape: "triangle", label: "Breaker prism" },
+        { id: "current-flare", polarity: "positive", widthMm: 10.5, toleranceMm: 0.2, link: 1, shape: "triangle", label: "Flare prism" },
+        { id: "current-buttress", polarity: "negative", widthMm: 15, toleranceMm: 0.2, link: 1, shape: "hexagon", label: "Sea buttress" },
+        { id: "current-lantern", polarity: "positive", widthMm: 21.5, toleranceMm: 0.2, link: 2, shape: "cylinder", label: "Lantern glass" },
+        { id: "current-breaker", polarity: "negative", widthMm: 27, toleranceMm: 0.2, link: 2, shape: "triangle", label: "Breaker prism" },
       ],
     },
     {
       title: "Stormlight Causeway",
-      difficulty: "Final assembly · close widths and the narrowest tolerances.",
+      difficulty: "Stormlight · final ±0.1 mm readings and strict partner links.",
       blocks: [
-        { id: "storm-signal", polarity: "positive", widthMm: 11, toleranceMm: 0.2, shape: "hexagon", label: "Signal stone" },
-        { id: "storm-gate", polarity: "negative", widthMm: 16.5, toleranceMm: 0.2, shape: "triangle", label: "Gate prism" },
-        { id: "storm-glass", polarity: "positive", widthMm: 22, toleranceMm: 0.2, shape: "cylinder", label: "Storm glass" },
-        { id: "storm-shoal", polarity: "negative", widthMm: 28.5, toleranceMm: 0.2, shape: "hexagon", label: "Shoal anchor" },
+        { id: "storm-signal", polarity: "positive", widthMm: 11, toleranceMm: 0.1, link: 1, shape: "hexagon", label: "Signal stone" },
+        { id: "storm-gate", polarity: "negative", widthMm: 16.5, toleranceMm: 0.1, link: 1, shape: "triangle", label: "Gate prism" },
+        { id: "storm-glass", polarity: "positive", widthMm: 22, toleranceMm: 0.1, link: 2, shape: "cylinder", label: "Storm glass" },
+        { id: "storm-shoal", polarity: "negative", widthMm: 28.5, toleranceMm: 0.1, link: 2, shape: "hexagon", label: "Shoal anchor" },
       ],
     },
   ];
@@ -781,6 +789,36 @@
     );
   }
 
+  function getCompatiblePolarityBlock(block) {
+    if (currentLevel !== 4 || !block) {
+      return null;
+    }
+
+    const objective = getCurrentPolarityObjective();
+    return objective
+      ? objective.blocks.find(
+          (candidate) => candidate.id !== block.id && candidate.link === block.link,
+        ) || null
+      : null;
+  }
+
+  function getNextLevelFourLink(objective) {
+    if (!objective) {
+      return null;
+    }
+
+    for (let link = 1; link <= LEVEL_FOUR_CONNECTIONS_PER_ASSEMBLY; link += 1) {
+      const linkBlocks = objective.blocks.filter(
+        (block) => block.link === link,
+      );
+      if (linkBlocks.some((block) => !connectedLevelFourBlockIds.has(block.id))) {
+        return link;
+      }
+    }
+
+    return null;
+  }
+
   function isLevelFourBlockConnected(blockId) {
     return currentLevel === 4 && connectedLevelFourBlockIds.has(blockId);
   }
@@ -833,19 +871,27 @@
       const isSelected = selectedPolarityBlockIds.includes(block.id);
       const isMeasured = measuredPolarityBlockIds.has(block.id);
       const isConnected = isLevelFourBlockConnected(block.id);
+      const compatibleBlock = getCompatiblePolarityBlock(block);
       const button = document.createElement("button");
       button.type = "button";
       button.className =
         `polarity-block-button${isMeasured ? " is-measured" : ""}` +
-        `${isConnected ? " is-connected" : ""}`;
+        `${isConnected ? " is-connected" : ""}` +
+        `${currentLevel === 4 ? " is-required" : ""}`;
       button.dataset.blockId = block.id;
       button.dataset.polarity = block.polarity;
       button.dataset.shape = block.shape;
+      if (currentLevel === 4) {
+        button.dataset.link = String(block.link);
+      }
       button.setAttribute("aria-pressed", String(isSelected));
       button.setAttribute(
         "aria-label",
         `${block.label}, ${block.polarity} polarity, ${block.widthMm.toFixed(1)} millimeters, ` +
-          `${isConnected ? "connected" : isMeasured ? "measured" : "not measured"}`,
+          `${isConnected ? "connected" : isMeasured ? "measured" : "not measured"}` +
+          (compatibleBlock
+            ? `, Link ${block.link} partner: ${compatibleBlock.label}`
+            : ""),
       );
 
       const mark = document.createElement("span");
@@ -862,11 +908,68 @@
         : isMeasured
           ? "Measured"
           : "Select to measure";
-      button.append(mark, name, state);
+      button.append(mark, name);
+      if (compatibleBlock) {
+        const partner = document.createElement("span");
+        partner.className = "polarity-block-partner";
+        partner.textContent = `Link ${block.link} · ${compatibleBlock.label}`;
+        button.append(partner);
+      }
+      button.append(state);
       polarityTray.append(button);
     }
 
     updatePolarityControls();
+  }
+
+  function renderAssemblyStatus() {
+    const isLevelFour = currentLevel === 4;
+    assemblyStatus.hidden = !isLevelFour;
+    if (!isLevelFour) {
+      return;
+    }
+
+    const assemblyIndex = Math.min(
+      level4AssemblyIndex,
+      levelFourAssemblies.length - 1,
+    );
+    const objective = levelFourAssemblies[assemblyIndex];
+    const connectedInAssembly = objective.blocks.filter((block) =>
+      connectedLevelFourBlockIds.has(block.id),
+    ).length / 2;
+    assemblyProgressLabel.textContent =
+      `Assembly ${assemblyIndex + 1}: ${connectedInAssembly} / ` +
+      `${LEVEL_FOUR_CONNECTIONS_PER_ASSEMBLY} links · ` +
+      `${completedLevelFourConnections.size} / ` +
+      `${levelFourAssemblies.length * LEVEL_FOUR_CONNECTIONS_PER_ASSEMBLY} total`;
+    assemblyRequirements.replaceChildren();
+
+    for (let link = 1; link <= LEVEL_FOUR_CONNECTIONS_PER_ASSEMBLY; link += 1) {
+      const pair = objective.blocks.filter((block) => block.link === link);
+      const positive = pair.find((block) => block.polarity === "positive");
+      const negative = pair.find((block) => block.polarity === "negative");
+      if (!positive || !negative) {
+        continue;
+      }
+
+      const isConnected =
+        connectedLevelFourBlockIds.has(positive.id) &&
+        connectedLevelFourBlockIds.has(negative.id);
+      const card = document.createElement("div");
+      card.className = "assembly-requirement";
+      card.dataset.state = isConnected ? "connected" : "required";
+      card.setAttribute("role", "listitem");
+      const title = document.createElement("strong");
+      title.textContent = `Link ${link} · ${positive.label} ↔ ${negative.label}`;
+      const tolerance = document.createElement("span");
+      tolerance.textContent =
+        `Measure both within ±${positive.toleranceMm.toFixed(1)} mm`;
+      const state = document.createElement("span");
+      state.className = "assembly-requirement-state";
+      state.textContent = isConnected ? "Connected" : "Required";
+      card.append(title, tolerance, state);
+      assemblyRequirements.append(card);
+    }
   }
 
   function renderPolaritySelectionStatus() {
@@ -1010,7 +1113,9 @@
       }
 
       partCounter.textContent = currentLevel === 4
-        ? `Assembly ${objectiveIndex + 1} of ${objectives.length} · Connection ${level4ConnectionsInAssembly + 1} of ${LEVEL_FOUR_CONNECTIONS_PER_ASSEMBLY}`
+        ? `Assembly ${objectiveIndex + 1} of ${objectives.length} · ` +
+          `${level4ConnectionsInAssembly} of ${LEVEL_FOUR_CONNECTIONS_PER_ASSEMBLY} links complete · ` +
+          `Next ${getNextLevelFourLink(objective) ? `Link ${getNextLevelFourLink(objective)}` : "complete"}`
         : `Objective ${objectiveIndex + 1} of ${objectives.length}`;
       partShapeLabel.textContent = block
         ? `${block.polarity === "positive" ? "Positive (+)" : "Negative (−)"} · ${block.label}` +
@@ -1146,6 +1251,19 @@
     polarityDifficulty.textContent = currentLevel === 4
       ? `Assembly ${objectiveNumber} · ${objective.title} — ${objective.difficulty}`
       : `Objective ${objectiveNumber} · ${objective.title} — ${objective.difficulty}`;
+    if (currentLevel === 4) {
+      const nextLink = getNextLevelFourLink(objective);
+      const pair = objective.blocks.filter((block) => block.link === nextLink);
+      const positive = pair.find((block) => block.polarity === "positive");
+      const negative = pair.find((block) => block.polarity === "negative");
+      polarityInstructions.textContent =
+        `Measure Link ${nextLink}: ${positive.label} and ${negative.label} ` +
+        `within ±${positive.toleranceMm.toFixed(1)} mm, then connect this exact pair.`;
+    } else {
+      polarityInstructions.textContent =
+        "Select two blocks, measure each with the caliper, then join opposite polarities.";
+    }
+    renderAssemblyStatus();
     bridgeVisual.hidden = true;
     bridgeVisual.classList.remove("is-locking", "is-stable");
     bridgeLeft.removeAttribute("data-polarity");
@@ -1171,6 +1289,16 @@
       return;
     }
 
+    const firstBlock = objective.blocks.find(
+      (block) => block.id === selectedPolarityBlockIds[0],
+    );
+    const secondBlock = objective.blocks.find(
+      (block) => block.id === selectedPolarityBlockIds[1],
+    );
+    if (!firstBlock || !secondBlock) {
+      return;
+    }
+
     const connectionKey =
       `${level4AssemblyIndex}:${[...selectedPolarityBlockIds].sort().join(":")}`;
     if (completedLevelFourConnections.has(connectionKey)) {
@@ -1181,6 +1309,7 @@
     for (const blockId of selectedPolarityBlockIds) {
       connectedLevelFourBlockIds.add(blockId);
     }
+    renderAssemblyStatus();
     polarityBridgeAnimating = false;
     bridgeVisual.classList.remove("is-locking");
     bridgeVisual.classList.add("is-stable");
@@ -1197,13 +1326,7 @@
         100,
     );
 
-    const connectionNumber = level4ConnectionsInAssembly;
-    const firstBlock = objective.blocks.find(
-      (block) => block.id === selectedPolarityBlockIds[0],
-    );
-    const secondBlock = objective.blocks.find(
-      (block) => block.id === selectedPolarityBlockIds[1],
-    );
+    const connectionNumber = firstBlock.link;
     const record = document.createElement("span");
     record.className = "bridge-record";
     record.setAttribute("role", "listitem");
@@ -1375,6 +1498,33 @@
     setGameStatus("Block measurement accepted");
   }
 
+  function rejectPolarityPair(rejectionType, message, statusMessage) {
+    const rejectionKey =
+      `${rejectionType}:${[...selectedPolarityBlockIds].sort().join(":")}`;
+    if (rejectedPolarityPairKey === rejectionKey) {
+      return;
+    }
+
+    rejectedPolarityPairKey = rejectionKey;
+    playErrorSound();
+    polarityPanel.classList.remove("is-rejecting");
+    void polarityPanel.offsetWidth;
+    polarityPanel.classList.add("is-rejecting");
+    for (const blockId of selectedPolarityBlockIds) {
+      const rejectedButton = polarityTray.querySelector(
+        `[data-block-id="${blockId}"]`,
+      );
+      if (rejectedButton) {
+        rejectedButton.classList.add("is-rejected");
+      }
+    }
+    pairSelectionStatus.textContent = message;
+    pairSelectionStatus.classList.remove("is-pair-ready");
+    pairSelectionStatus.classList.add("is-pair-rejected");
+    setTrainingFeedback(message, false);
+    setGameStatus(statusMessage);
+  }
+
   function pairSelectedPolarityBlocks() {
     if (
       gameState !== GAME_STATE.PLAYING ||
@@ -1394,33 +1544,25 @@
 
     const [firstBlock, secondBlock] = blocks;
     if (firstBlock.polarity === secondBlock.polarity) {
-      const rejectionKey = [...selectedPolarityBlockIds].sort().join(":");
-      if (rejectedPolarityPairKey === rejectionKey) {
-        return;
-      }
-
-      rejectedPolarityPairKey = rejectionKey;
-      playErrorSound();
-      polarityPanel.classList.remove("is-rejecting");
-      void polarityPanel.offsetWidth;
-      polarityPanel.classList.add("is-rejecting");
-      for (const blockId of selectedPolarityBlockIds) {
-        const rejectedButton = polarityTray.querySelector(
-          `[data-block-id="${blockId}"]`,
-        );
-        if (rejectedButton) {
-          rejectedButton.classList.add("is-rejected");
-        }
-      }
-      pairSelectionStatus.textContent =
-        "Same-polarity blocks repel. Replace one with the opposite sign.";
-      pairSelectionStatus.classList.remove("is-pair-ready");
-      pairSelectionStatus.classList.add("is-pair-rejected");
-      setTrainingFeedback(
-        "Same polarity rejected. Choose one block with the opposite sign.",
-        false,
+      rejectPolarityPair(
+        "polarity",
+        "Same-polarity blocks repel. Replace one block with the opposite sign.",
+        "Opposite polarities are required",
       );
-      setGameStatus("Opposite polarities are required");
+      return;
+    }
+
+    if (currentLevel === 4 && firstBlock.link !== secondBlock.link) {
+      const expectedFirstPartner = getCompatiblePolarityBlock(firstBlock);
+      const expectedSecondPartner = getCompatiblePolarityBlock(secondBlock);
+      const message =
+        `${firstBlock.label} pairs with ${expectedFirstPartner.label}; ` +
+        `${secondBlock.label} pairs with ${expectedSecondPartner.label}.`;
+      rejectPolarityPair(
+        "link",
+        message,
+        "Measured blocks are not the required bridge partners",
+      );
       return;
     }
 
@@ -2620,8 +2762,15 @@
       : seaFogLayers;
   }
 
+  function getLevelFourFogScale(elapsed) {
+    const assemblyScale = 0.88 + level4AssemblyIndex * 0.08;
+    const weatherDrift = 0.96 + Math.sin(elapsed * 0.16) * 0.04;
+    return assemblyScale * weatherDrift;
+  }
+
   function getSeaFogIntensity(time) {
     const elapsed = Math.max(0, time - fogStartTime);
+    const fogScale = currentLevel === 4 ? getLevelFourFogScale(elapsed) : 1;
     let clearVisibility = 1;
 
     for (const layer of getActiveFogLayers()) {
@@ -2644,7 +2793,7 @@
       const depth = currentLevel === 3 || currentLevel === 4 ? layer.depth : 1;
       const layerIntensity = Math.min(
         0.8,
-        layer.opacity * depth * 2.1 * horizontalFade * verticalFade,
+        layer.opacity * depth * fogScale * 2.1 * horizontalFade * verticalFade,
       );
       clearVisibility *= 1 - layerIntensity;
     }
@@ -2713,9 +2862,10 @@
 
     const step = 24;
     const depth = currentLevel === 3 || currentLevel === 4 ? layer.depth : 1;
+    const fogScale = currentLevel === 4 ? getLevelFourFogScale(elapsed) : 1;
     context.save();
     context.globalCompositeOperation = "screen";
-    context.globalAlpha = layer.opacity * depth;
+    context.globalAlpha = layer.opacity * depth * fogScale;
     context.shadowColor = "rgb(187 220 230 / 38%)";
     context.shadowBlur =
       currentLevel === 3 || currentLevel === 4 ? 5 + depth * 6 : 0;
@@ -3561,7 +3711,7 @@
     trainingEyebrow.textContent = "Level 4 Objective";
     trainingTitle.textContent = "Prism Bridge";
     trainingObjective.textContent =
-      "Measure four prisms to their individual tolerances, then connect two opposite-polarity pairs in each assembly.";
+      "Measure each prism within its assembly tolerance, then connect the exact marked partners for both bridge links.";
     partIdentityLabel.textContent = "Selected assembly prism";
     polarityPanel.hidden = false;
     bridgeVisual.hidden = true;
@@ -3576,7 +3726,7 @@
     measurementResult.classList.remove("feedback-success", "feedback-error");
     trainingFeedback.classList.remove("feedback-success", "feedback-error");
     trainingFeedback.textContent =
-      "Measure each selected prism, then lock positive and negative blocks into the span.";
+      "Follow the required-link cards. Each pair must be measured accurately and matched by its Link number.";
     remainingSeconds = 180;
     renderTimer();
     updateLevelProgress(0);

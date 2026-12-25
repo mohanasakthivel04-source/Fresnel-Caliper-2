@@ -147,9 +147,21 @@
         </div>
         <section id="polarityPanel" class="polarity-panel" aria-label="Polarity block pairing" hidden>
           <p id="polarityDifficulty" class="polarity-difficulty"></p>
-          <p class="polarity-instructions">
+          <p id="polarityInstructions" class="polarity-instructions">
             Select two blocks, measure each with the caliper, then join opposite polarities.
           </p>
+          <div id="assemblyStatus" class="assembly-status" hidden>
+            <div class="assembly-status-heading">
+              <strong>Required connections</strong>
+              <span id="assemblyProgressLabel">0 / 2 links · 0 / 6 total</span>
+            </div>
+            <div
+              id="assemblyRequirements"
+              class="assembly-requirements"
+              role="list"
+              aria-label="Required connections for this assembly"
+            ></div>
+          </div>
           <div
             id="polarityTray"
             class="polarity-tray"
@@ -333,11 +345,11 @@
         <h2 id="levelFourIntroTitle">Prism Bridge</h2>
         <p id="levelFourIntroCopy" class="completion-copy">
           Build three stable lighthouse spans. Measure four prisms in each assembly,
-          then connect two opposite-polarity pairs.
+          then connect the two marked opposite-polarity pairs in order.
         </p>
         <ul class="mission-objectives">
-          <li>Measure every prism within its individual tolerance.</li>
-          <li>Connect two positive and two negative blocks in each assembly.</li>
+          <li>Measure every prism within its progressively tighter tolerance.</li>
+          <li>Only the named partners for Link 1 and Link 2 can connect.</li>
           <li>Watch the fog meter; visibility never changes the true width.</li>
         </ul>
         <button id="beginLevelFourButton" class="game-button continue-button" type="button">
