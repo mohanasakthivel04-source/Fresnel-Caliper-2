@@ -144,6 +144,7 @@
     { widthMm: 25, color: "#b17a54", shape: "hexagon", label: "Hexagonal prism" },
   ];
   let currentPartIndex = 0;
+  let partTransitioning = false;
   let jawOpeningMm = trainingParts[0].widthMm + 1.5;
   let renderedJawOpeningMm = jawOpeningMm;
   let partArrivalProgress = 1;
@@ -520,7 +521,7 @@
   function setCaliperControlsEnabled(enabled) {
     jawDecreaseButton.disabled = !enabled;
     jawIncreaseButton.disabled = !enabled;
-    submitMeasurementButton.disabled = !enabled;
+    submitMeasurementButton.disabled = !enabled || partTransitioning;
   }
 
   function adjustJaws(direction) {
@@ -540,7 +541,7 @@
   }
 
   function submitMeasurement() {
-    if (gameState !== GAME_STATE.PLAYING) {
+    if (gameState !== GAME_STATE.PLAYING || partTransitioning) {
       return;
     }
 
@@ -582,6 +583,8 @@
 
       jawOpeningMm = getCurrentTrainingPart().widthMm + 1.5;
       partArrivalProgress = 0;
+      partTransitioning = true;
+      submitMeasurementButton.disabled = true;
       playPartArrivalSound(0.4);
       renderTrainingReadouts();
       setTrainingFeedback(
@@ -598,6 +601,7 @@
       gameState = GAME_STATE.GAME_OVER;
       stopCountdown();
       clearMovementInputs();
+      pauseAudio();
       pauseButton.hidden = true;
       touchControls.hidden = true;
       setCaliperControlsEnabled(false);
@@ -671,6 +675,10 @@
     }
 
     partArrivalProgress = Math.min(1, partArrivalProgress + deltaTime * 1.8);
+    if (partTransitioning && partArrivalProgress === 1) {
+      partTransitioning = false;
+      submitMeasurementButton.disabled = false;
+    }
     renderedJawOpeningMm +=
       (jawOpeningMm - renderedJawOpeningMm) * Math.min(1, deltaTime * 16);
     if (Math.abs(jawOpeningMm - renderedJawOpeningMm) < 0.01) {
@@ -856,7 +864,7 @@
     } else if (gameState === GAME_STATE.LEVEL_COMPLETE) {
       drawCanvasMessage("Level Complete!");
     } else if (gameState === GAME_STATE.GAME_OVER) {
-      drawCanvasMessage("Time is up!");
+      drawCanvasMessage(playerLives === 0 ? "Training Over" : "Time is up!");
     }
   }
 
@@ -1744,6 +1752,7 @@
     gameState = GAME_STATE.PLAYING;
     clearMovementInputs();
     currentPartIndex = 0;
+    partTransitioning = false;
     jawOpeningMm = trainingParts[0].widthMm + 1.5;
     renderedJawOpeningMm = jawOpeningMm;
     partArrivalProgress = 0;
