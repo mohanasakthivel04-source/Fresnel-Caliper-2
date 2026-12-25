@@ -43,6 +43,8 @@
   const submitMeasurementButton = document.getElementById("submitMeasurement");
   const levelIntroScreen = document.getElementById("levelIntroScreen");
   const beginLevelThreeButton = document.getElementById("beginLevelThreeButton");
+  const levelFourIntroScreen = document.getElementById("levelFourIntroScreen");
+  const beginLevelFourButton = document.getElementById("beginLevelFourButton");
   const completionScreen = document.getElementById("completionScreen");
   const completionTitle = document.getElementById("completionTitle");
   const finalScoreDisplay = document.getElementById("finalScore");
@@ -112,6 +114,8 @@
     !(submitMeasurementButton instanceof HTMLButtonElement) ||
     !(levelIntroScreen instanceof HTMLElement) ||
     !(beginLevelThreeButton instanceof HTMLButtonElement) ||
+    !(levelFourIntroScreen instanceof HTMLElement) ||
+    !(beginLevelFourButton instanceof HTMLButtonElement) ||
     !(completionScreen instanceof HTMLElement) ||
     !(completionTitle instanceof HTMLElement) ||
     !(finalScoreDisplay instanceof HTMLElement) ||
@@ -262,6 +266,39 @@
       ],
     },
   ];
+  const levelFourAssemblies = [
+    {
+      title: "Harbor Arch",
+      difficulty: "Tight tolerances · two measured connections form one span.",
+      blocks: [
+        { id: "harbor-crown", polarity: "positive", widthMm: 8.5, toleranceMm: 0.3, shape: "hexagon", label: "Harbor crown" },
+        { id: "harbor-pier", polarity: "negative", widthMm: 12.5, toleranceMm: 0.3, shape: "cylinder", label: "North pier" },
+        { id: "harbor-keystone", polarity: "positive", widthMm: 18, toleranceMm: 0.2, shape: "triangle", label: "Keystone prism" },
+        { id: "harbor-anchor", polarity: "negative", widthMm: 24, toleranceMm: 0.2, shape: "hexagon", label: "Anchor stone" },
+      ],
+    },
+    {
+      title: "Crosscurrent Span",
+      difficulty: "Offset widths · verify each prism before locking.",
+      blocks: [
+        { id: "current-flare", polarity: "positive", widthMm: 10.5, toleranceMm: 0.2, shape: "triangle", label: "Flare prism" },
+        { id: "current-buttress", polarity: "negative", widthMm: 15, toleranceMm: 0.3, shape: "hexagon", label: "Sea buttress" },
+        { id: "current-lantern", polarity: "positive", widthMm: 21.5, toleranceMm: 0.2, shape: "cylinder", label: "Lantern glass" },
+        { id: "current-breaker", polarity: "negative", widthMm: 27, toleranceMm: 0.2, shape: "triangle", label: "Breaker prism" },
+      ],
+    },
+    {
+      title: "Stormlight Causeway",
+      difficulty: "Final assembly · close widths and the narrowest tolerances.",
+      blocks: [
+        { id: "storm-signal", polarity: "positive", widthMm: 11, toleranceMm: 0.2, shape: "hexagon", label: "Signal stone" },
+        { id: "storm-gate", polarity: "negative", widthMm: 16.5, toleranceMm: 0.2, shape: "triangle", label: "Gate prism" },
+        { id: "storm-glass", polarity: "positive", widthMm: 22, toleranceMm: 0.2, shape: "cylinder", label: "Storm glass" },
+        { id: "storm-shoal", polarity: "negative", widthMm: 28.5, toleranceMm: 0.2, shape: "hexagon", label: "Shoal anchor" },
+      ],
+    },
+  ];
+  const LEVEL_FOUR_CONNECTIONS_PER_ASSEMBLY = 2;
   const level3SeaFogLayers = [
     {
       y: 245,
@@ -316,7 +353,11 @@
   const completedLevel3Objectives = new Set();
   let partTransitioning = false;
   let level2ObjectiveIndex = 0;
+  let level4AssemblyIndex = 0;
+  let level4ConnectionsInAssembly = 0;
   const completedPolarityObjectives = new Set();
+  const completedLevelFourConnections = new Set();
+  const connectedLevelFourBlockIds = new Set();
   let selectedPolarityBlockIds = [];
   let measuredPolarityBlockIds = new Set();
   let activePolarityBlockId = null;
@@ -701,6 +742,7 @@
     progressPercent.textContent = `${levelProgressPercent}%`;
     levelProgress.setAttribute("aria-valuenow", String(levelProgressPercent));
     levelProgress.classList.toggle("is-level-three", currentLevel === 3);
+    levelProgress.classList.toggle("is-level-four", currentLevel === 4);
   }
 
   function getCurrentTrainingPart() {
@@ -710,13 +752,31 @@
   }
 
   function getMeasurementTolerance(part) {
-    return currentLevel === 3
+    return Number.isFinite(part.toleranceMm)
       ? part.toleranceMm
       : MEASUREMENT_TOLERANCE_MM;
   }
 
+  function isPolarityLevel() {
+    return currentLevel === 2 || currentLevel === 4;
+  }
+
+  function getPolarityObjectives() {
+    return currentLevel === 4 ? levelFourAssemblies : polarityObjectives;
+  }
+
+  function getCurrentPolarityObjectiveIndex() {
+    return currentLevel === 4 ? level4AssemblyIndex : level2ObjectiveIndex;
+  }
+
   function getCurrentPolarityObjective() {
-    return polarityObjectives[level2ObjectiveIndex] || null;
+    return (
+      getPolarityObjectives()[getCurrentPolarityObjectiveIndex()] || null
+    );
+  }
+
+  function isLevelFourBlockConnected(blockId) {
+    return currentLevel === 4 && connectedLevelFourBlockIds.has(blockId);
   }
 
   function getPolarityBlock(blockId) {
@@ -736,18 +796,20 @@
     return (
       selectedPolarityBlockIds.length === 2 &&
       selectedPolarityBlockIds.every((blockId) =>
-        measuredPolarityBlockIds.has(blockId),
+        measuredPolarityBlockIds.has(blockId) &&
+        !isLevelFourBlockConnected(blockId),
       )
     );
   }
 
   function updatePolarityControls() {
     const canInteract =
-      currentLevel === 2 &&
+      isPolarityLevel() &&
       gameState === GAME_STATE.PLAYING &&
       !polarityBridgeAnimating;
     for (const button of polarityTray.querySelectorAll(".polarity-block-button")) {
-      button.disabled = !canInteract;
+      button.disabled =
+        !canInteract || isLevelFourBlockConnected(button.dataset.blockId);
     }
     pairBlocksButton.disabled =
       !canInteract || !areSelectedPolarityBlocksMeasured();
@@ -764,15 +826,19 @@
     for (const block of objective.blocks) {
       const isSelected = selectedPolarityBlockIds.includes(block.id);
       const isMeasured = measuredPolarityBlockIds.has(block.id);
+      const isConnected = isLevelFourBlockConnected(block.id);
       const button = document.createElement("button");
       button.type = "button";
-      button.className = `polarity-block-button${isMeasured ? " is-measured" : ""}`;
+      button.className =
+        `polarity-block-button${isMeasured ? " is-measured" : ""}` +
+        `${isConnected ? " is-connected" : ""}`;
       button.dataset.blockId = block.id;
       button.dataset.polarity = block.polarity;
       button.setAttribute("aria-pressed", String(isSelected));
       button.setAttribute(
         "aria-label",
-        `${block.label}, ${block.polarity} polarity, ${block.widthMm.toFixed(1)} millimeters, ${isMeasured ? "measured" : "not measured"}`,
+        `${block.label}, ${block.polarity} polarity, ${block.widthMm.toFixed(1)} millimeters, ` +
+          `${isConnected ? "connected" : isMeasured ? "measured" : "not measured"}`,
       );
 
       const mark = document.createElement("span");
@@ -784,7 +850,11 @@
       name.textContent = block.label;
       const state = document.createElement("span");
       state.className = "polarity-block-state";
-      state.textContent = isMeasured ? "Measured" : "Select to measure";
+      state.textContent = isConnected
+        ? "Connected"
+        : isMeasured
+          ? "Measured"
+          : "Select to measure";
       button.append(mark, name, state);
       polarityTray.append(button);
     }
@@ -831,7 +901,11 @@
   function setActivePolarityBlock(blockId) {
     activePolarityBlockId = blockId;
     const block = getActivePolarityBlock();
-    if (block && !measuredPolarityBlockIds.has(block.id)) {
+    if (
+      block &&
+      !measuredPolarityBlockIds.has(block.id) &&
+      !isLevelFourBlockConnected(block.id)
+    ) {
       jawOpeningMm = block.widthMm + 1.5;
       renderedJawOpeningMm = jawOpeningMm;
     }
@@ -843,8 +917,9 @@
   function selectPolarityBlock(blockId) {
     if (
       gameState !== GAME_STATE.PLAYING ||
-      currentLevel !== 2 ||
-      polarityBridgeAnimating
+      !isPolarityLevel() ||
+      polarityBridgeAnimating ||
+      isLevelFourBlockConnected(blockId)
     ) {
       return;
     }
@@ -901,22 +976,30 @@
   }
 
   function renderTrainingReadouts() {
-    if (currentLevel === 2) {
+    if (isPolarityLevel()) {
       const objective = getCurrentPolarityObjective();
       const block = getActivePolarityBlock();
+      const objectiveIndex = getCurrentPolarityObjectiveIndex();
+      const objectives = getPolarityObjectives();
       if (!objective) {
-        partCounter.textContent =
-          `${polarityObjectives.length} / ${polarityObjectives.length} bridges complete`;
-        partShapeLabel.textContent = "All polarity pairs stable";
+        partCounter.textContent = currentLevel === 4
+          ? `${completedLevelFourConnections.size} / ${levelFourAssemblies.length * LEVEL_FOUR_CONNECTIONS_PER_ASSEMBLY} connections complete`
+          : `${objectives.length} / ${objectives.length} bridges complete`;
+        partShapeLabel.textContent =
+          currentLevel === 4
+            ? "All prism assemblies stable"
+            : "All polarity pairs stable";
         targetWidthDisplay.textContent = "Complete";
         measuredWidthDisplay.textContent = "--";
         return;
       }
 
-      partCounter.textContent =
-        `Objective ${level2ObjectiveIndex + 1} of ${polarityObjectives.length}`;
+      partCounter.textContent = currentLevel === 4
+        ? `Assembly ${objectiveIndex + 1} of ${objectives.length} · Connection ${level4ConnectionsInAssembly + 1} of ${LEVEL_FOUR_CONNECTIONS_PER_ASSEMBLY}`
+        : `Objective ${objectiveIndex + 1} of ${objectives.length}`;
       partShapeLabel.textContent = block
-        ? `${block.polarity === "positive" ? "Positive (+)" : "Negative (−)"} · ${block.label}`
+        ? `${block.polarity === "positive" ? "Positive (+)" : "Negative (−)"} · ${block.label}` +
+          (currentLevel === 4 ? ` · ±${block.toleranceMm.toFixed(1)} mm` : "")
         : "Choose a block";
       targetWidthDisplay.textContent = block
         ? `${block.widthMm.toFixed(1)} mm`
@@ -986,7 +1069,7 @@
 
   function setCaliperControlsEnabled(enabled) {
     const hasActiveBlock =
-      currentLevel === 2
+      isPolarityLevel()
         ? Boolean(getActivePolarityBlock())
         : Boolean(getCurrentTrainingPart());
     jawDecreaseButton.disabled = !enabled || !hasActiveBlock;
@@ -1001,7 +1084,7 @@
       gameState !== GAME_STATE.PLAYING ||
       ((currentLevel === 1 || currentLevel === 3) &&
         !getCurrentTrainingPart()) ||
-      (currentLevel === 2 && !getActivePolarityBlock())
+      (isPolarityLevel() && !getActivePolarityBlock())
     ) {
       return;
     }
@@ -1027,14 +1110,21 @@
       return;
     }
 
-    selectedPolarityBlockIds = [objective.blocks[0].id];
+    const firstAvailableBlock = objective.blocks.find(
+      (block) => !isLevelFourBlockConnected(block.id),
+    );
+    selectedPolarityBlockIds = firstAvailableBlock
+      ? [firstAvailableBlock.id]
+      : [];
     measuredPolarityBlockIds = new Set();
-    activePolarityBlockId = objective.blocks[0].id;
+    activePolarityBlockId = firstAvailableBlock ? firstAvailableBlock.id : null;
     polarityBridgeAnimating = false;
     partTransitioning = false;
     partArrivalProgress = 1;
-    polarityDifficulty.textContent =
-      `Objective ${level2ObjectiveIndex + 1} · ${objective.title} — ${objective.difficulty}`;
+    const objectiveNumber = getCurrentPolarityObjectiveIndex() + 1;
+    polarityDifficulty.textContent = currentLevel === 4
+      ? `Assembly ${objectiveNumber} · ${objective.title} — ${objective.difficulty}`
+      : `Objective ${objectiveNumber} · ${objective.title} — ${objective.difficulty}`;
     bridgeVisual.hidden = true;
     bridgeVisual.classList.remove("is-locking", "is-stable");
     bridgeLeft.removeAttribute("data-polarity");
@@ -1052,6 +1142,106 @@
       activeButton.focus({ preventScroll: true });
     }
     setCaliperControlsEnabled(gameState === GAME_STATE.PLAYING);
+  }
+
+  function finishLevelFourConnection() {
+    const objective = getCurrentPolarityObjective();
+    if (!objective || selectedPolarityBlockIds.length !== 2) {
+      return;
+    }
+
+    const connectionKey =
+      `${level4AssemblyIndex}:${[...selectedPolarityBlockIds].sort().join(":")}`;
+    if (completedLevelFourConnections.has(connectionKey)) {
+      return;
+    }
+
+    completedLevelFourConnections.add(connectionKey);
+    for (const blockId of selectedPolarityBlockIds) {
+      connectedLevelFourBlockIds.add(blockId);
+    }
+    polarityBridgeAnimating = false;
+    bridgeVisual.classList.remove("is-locking");
+    bridgeVisual.classList.add("is-stable");
+    bridgeVisual.setAttribute(
+      "aria-label",
+      `${bridgeLeft.textContent} and ${bridgeRight.textContent} form a stable bridge`,
+    );
+    level4ConnectionsInAssembly += 1;
+    score += 100;
+    renderScore();
+    updateLevelProgress(
+      (completedLevelFourConnections.size /
+        (levelFourAssemblies.length * LEVEL_FOUR_CONNECTIONS_PER_ASSEMBLY)) *
+        100,
+    );
+
+    const connectionNumber = level4ConnectionsInAssembly;
+    const firstBlock = objective.blocks.find(
+      (block) => block.id === selectedPolarityBlockIds[0],
+    );
+    const secondBlock = objective.blocks.find(
+      (block) => block.id === selectedPolarityBlockIds[1],
+    );
+    const record = document.createElement("span");
+    record.className = "bridge-record";
+    record.setAttribute("role", "listitem");
+    record.textContent =
+      `Assembly ${level4AssemblyIndex + 1} · Link ${connectionNumber}: + ↔ −`;
+    record.setAttribute(
+      "aria-label",
+      `${objective.title}, link ${connectionNumber}: ${firstBlock.label} connected to ${secondBlock.label}`,
+    );
+    completedBridges.append(record);
+    playSuccessSound();
+
+    if (
+      level4ConnectionsInAssembly === LEVEL_FOUR_CONNECTIONS_PER_ASSEMBLY
+    ) {
+      const completedAssembly = objective.title;
+      level4AssemblyIndex += 1;
+      level4ConnectionsInAssembly = 0;
+      if (level4AssemblyIndex === levelFourAssemblies.length) {
+        selectedPolarityBlockIds = [];
+        measuredPolarityBlockIds = new Set();
+        activePolarityBlockId = null;
+        polarityDifficulty.textContent = "All three assemblies · six links locked.";
+        pairSelectionStatus.classList.remove("is-pair-rejected");
+        pairSelectionStatus.classList.add("is-pair-ready");
+        pairSelectionStatus.textContent =
+          "All six opposite-polarity connections are stable.";
+        renderPolarityTray();
+        renderTrainingReadouts();
+        setTrainingFeedback(
+          "All three prism assemblies are connected. Level 4 complete!",
+          true,
+        );
+        setGameStatus("Prism Bridge complete!");
+        showLevelCompletion(
+          "Level 4 · Prism Bridge",
+          "Prism Bridge Complete!",
+          "All six measured connections now form three stable prism assemblies.",
+          "Level 5 will be available in a future phase.",
+          "Continue",
+        );
+        return;
+      }
+
+      renderPolarityObjective();
+      setTrainingFeedback(
+        `${completedAssembly} is stable. Begin ${getCurrentPolarityObjective().title}.`,
+        true,
+      );
+      setGameStatus("Assembly complete. Next prism bridge ready.");
+      return;
+    }
+
+    renderPolarityObjective();
+    setTrainingFeedback(
+      `Connection ${connectionNumber} is stable. Measure the remaining prisms in ${objective.title}.`,
+      true,
+    );
+    setGameStatus("Prism connection complete. Continue the assembly.");
   }
 
   function showLevelCompletion(eyebrow, title, copy, nextMessage, buttonLabel) {
@@ -1078,6 +1268,7 @@
     continueButton.disabled = false;
     continueButton.textContent = buttonLabel;
     levelIntroScreen.hidden = true;
+    levelFourIntroScreen.hidden = true;
     completionScreen.hidden = false;
     continueButton.focus();
   }
@@ -1095,25 +1286,34 @@
     setTrainingFeedback(
       currentLevel === 3
         ? "No lives remain. The Sea Fog Mission is over."
-        : "No lives remain. Training is over.",
+        : currentLevel === 4
+          ? "No lives remain. The Prism Bridge mission is over."
+          : "No lives remain. Training is over.",
       false,
     );
     setGameStatus(
       currentLevel === 3
         ? "Sea Fog Mission over - no lives remain."
-        : "Training over - no lives remain.",
+        : currentLevel === 4
+          ? "Prism Bridge over - no lives remain."
+          : "Training over - no lives remain.",
     );
   }
 
   function submitPolarityMeasurement() {
     const block = getActivePolarityBlock();
-    if (!block || measuredPolarityBlockIds.has(block.id)) {
+    if (
+      !block ||
+      measuredPolarityBlockIds.has(block.id) ||
+      isLevelFourBlockConnected(block.id)
+    ) {
       return;
     }
 
     const difference = Math.abs(jawOpeningMm - block.widthMm);
-    const isAccurate = difference <= MEASUREMENT_TOLERANCE_MM;
-    showMeasurementResult(block, jawOpeningMm, isAccurate);
+    const tolerance = getMeasurementTolerance(block);
+    const isAccurate = difference <= tolerance;
+    showMeasurementResult(block, jawOpeningMm, isAccurate, tolerance);
 
     if (!isAccurate) {
       playErrorSound();
@@ -1124,7 +1324,7 @@
       }
 
       setTrainingFeedback(
-        `Not within ±${MEASUREMENT_TOLERANCE_MM.toFixed(1)} mm. ` +
+        `Not within ±${tolerance.toFixed(1)} mm. ` +
           `${difference.toFixed(1)} mm off; one life lost. Adjust and try again.`,
         false,
       );
@@ -1155,7 +1355,7 @@
   function pairSelectedPolarityBlocks() {
     if (
       gameState !== GAME_STATE.PLAYING ||
-      currentLevel !== 2 ||
+      !isPolarityLevel() ||
       polarityBridgeAnimating ||
       !areSelectedPolarityBlocksMeasured()
     ) {
@@ -1215,8 +1415,13 @@
       event.animationName !== "bridge-lock-flash" ||
       !polarityBridgeAnimating ||
       gameState !== GAME_STATE.PLAYING ||
-      currentLevel !== 2
+      !isPolarityLevel()
     ) {
+      return;
+    }
+
+    if (currentLevel === 4) {
+      finishLevelFourConnection();
       return;
     }
 
@@ -1273,9 +1478,8 @@
       return;
     }
 
-    const activeBlock =
-      currentLevel === 2 ? getActivePolarityBlock() : null;
-    if (currentLevel === 2) {
+    const activeBlock = isPolarityLevel() ? getActivePolarityBlock() : null;
+    if (isPolarityLevel()) {
       if (!activeBlock || measuredPolarityBlockIds.has(activeBlock.id)) {
         return;
       }
@@ -1283,9 +1487,9 @@
       return;
     }
 
-    const part = currentLevel === 2 ? null : getCurrentTrainingPart();
+    const part = isPolarityLevel() ? null : getCurrentTrainingPart();
     if (
-      (currentLevel !== 2 &&
+      (!isPolarityLevel() &&
         (!part ||
           (currentLevel === 3 &&
             completedLevel3Objectives.has(currentPartIndex)))) ||
@@ -1295,7 +1499,9 @@
     }
 
     const attemptPartIndex =
-      currentLevel === 2 ? level2ObjectiveIndex : currentPartIndex;
+      isPolarityLevel()
+        ? getCurrentPolarityObjectiveIndex()
+        : currentPartIndex;
     const attemptBlockId = activeBlock ? activeBlock.id : null;
     if (
       lastSubmission &&
@@ -1315,7 +1521,7 @@
       widthMm: jawOpeningMm,
     };
 
-    if (currentLevel === 2) {
+    if (isPolarityLevel()) {
       submitPolarityMeasurement();
       return;
     }
@@ -1349,8 +1555,8 @@
             "Level 3 · Sea Fog Mission",
             "Sea Fog Mission Complete!",
             "Every prism was measured within its exact tolerance through the moving fog.",
-            "Level 4 will be available in a future phase.",
-            "Continue",
+            "Continue to Level 4: Prism Bridge.",
+            "Continue to Level 4",
           );
         } else {
           setTrainingFeedback(
@@ -1438,9 +1644,15 @@
         trainingFeedback.textContent =
           currentLevel === 3
             ? "Time ran out before the Sea Fog Mission was complete."
-            : "Time ran out before training was complete.";
+            : currentLevel === 4
+              ? "Time ran out before the Prism Bridge was complete."
+              : "Time ran out before training was complete.";
         setGameStatus(
-          currentLevel === 3 ? "Sea Fog Mission time is up!" : "Time is up!",
+          currentLevel === 3
+            ? "Sea Fog Mission time is up!"
+            : currentLevel === 4
+              ? "Prism Bridge time is up!"
+              : "Time is up!",
         );
       }
     }, 1000);
@@ -1650,12 +1862,14 @@
     drawDistantCoast();
     drawOcean(time);
     const fogIntensity =
-      currentLevel === 2 || currentLevel === 3 ? getSeaFogIntensity(time) : 0;
+      currentLevel === 2 || currentLevel === 3 || currentLevel === 4
+        ? getSeaFogIntensity(time)
+        : 0;
     const beamAngle = drawBeaconBeam(time);
     drawLightReflection(time, beamAngle, fogIntensity);
     drawRockyCoast();
     drawLighthouse();
-    if (currentLevel === 3) {
+    if (currentLevel === 3 || currentLevel === 4) {
       drawSeaFog(time);
       drawFogParticles(time, fogIntensity);
       drawFogBeaconScatter(fogIntensity, beamAngle);
@@ -1666,7 +1880,7 @@
     if (!trainingPanel.hidden) {
       drawCaliper();
     }
-    if (currentLevel === 2 || currentLevel === 3) {
+    if (currentLevel === 2 || currentLevel === 3 || currentLevel === 4) {
       updateFogIndicator(fogIntensity);
       if (currentLevel === 2) {
         drawSeaFog(time);
@@ -1688,10 +1902,14 @@
         playerLives === 0
           ? currentLevel === 3
             ? "Mission Failed"
-            : "Training Over"
+            : currentLevel === 4
+              ? "Bridge Failed"
+              : "Training Over"
           : currentLevel === 3
             ? "Mission time expired"
-            : "Time is up!",
+            : currentLevel === 4
+              ? "Bridge time expired"
+              : "Time is up!",
       );
     }
   }
@@ -1733,11 +1951,11 @@
     const fontSize = (size) => size * fontScale;
     const compactLayout = canvas.clientWidth < 520;
     const part =
-      currentLevel === 2
+      isPolarityLevel()
         ? getActivePolarityBlock()
         : getCurrentTrainingPart();
     const objective =
-      currentLevel === 2 ? getCurrentPolarityObjective() : null;
+      isPolarityLevel() ? getCurrentPolarityObjective() : null;
     const caliperTitle =
       currentLevel === 1
         ? compactLayout
@@ -1747,9 +1965,13 @@
           ? compactLayout
             ? "POLARITY CALIPER"
             : "LEVEL 2  /  POLARITY CHALLENGE"
-          : compactLayout
-            ? "SEA FOG CALIPER"
-            : "LEVEL 3  /  SEA FOG MISSION";
+          : currentLevel === 3
+            ? compactLayout
+              ? "SEA FOG CALIPER"
+              : "LEVEL 3  /  SEA FOG MISSION"
+            : compactLayout
+              ? "PRISM BRIDGE CALIPER"
+              : "LEVEL 4  /  PRISM BRIDGE";
     const objectiveLabel =
       currentLevel === 1
         ? part
@@ -1760,16 +1982,22 @@
         : currentLevel === 2
           ? objective
             ? compactLayout
-              ? `PAIR ${level2ObjectiveIndex + 1}/${polarityObjectives.length}`
-              : `OBJECTIVE ${level2ObjectiveIndex + 1} OF ${polarityObjectives.length}`
+              ? `PAIR ${getCurrentPolarityObjectiveIndex() + 1}/${getPolarityObjectives().length}`
+              : `OBJECTIVE ${getCurrentPolarityObjectiveIndex() + 1} OF ${getPolarityObjectives().length}`
             : "BRIDGES COMPLETE"
-          : part
-            ? compactLayout
-              ? `OBJECTIVE ${currentPartIndex + 1}/${level3Objectives.length}`
-              : `OBJECTIVE ${currentPartIndex + 1} OF ${level3Objectives.length}`
-            : "MISSION COMPLETE";
+          : currentLevel === 3
+            ? part
+              ? compactLayout
+                ? `OBJECTIVE ${currentPartIndex + 1}/${level3Objectives.length}`
+                : `OBJECTIVE ${currentPartIndex + 1} OF ${level3Objectives.length}`
+              : "MISSION COMPLETE"
+            : objective
+              ? compactLayout
+                ? `ASSEMBLY ${getCurrentPolarityObjectiveIndex() + 1}/${levelFourAssemblies.length}`
+                : `ASSEMBLY ${getCurrentPolarityObjectiveIndex() + 1} OF ${levelFourAssemblies.length}`
+              : "BRIDGES COMPLETE";
     const partColor =
-      part && currentLevel === 2
+      part && isPolarityLevel()
         ? part.polarity === "positive"
           ? "#398f88"
           : "#ae684c"
@@ -1824,7 +2052,7 @@
       context.fillText(
         currentLevel === 1
           ? "All training parts measured"
-          : currentLevel === 2
+          : isPolarityLevel()
             ? objective
               ? "PAIR READY"
               : "All polarity bridges are stable"
@@ -1841,7 +2069,7 @@
       context.textAlign = "center";
       context.font = `${fontSize(9.5)}px 'Segoe UI', Tahoma, sans-serif`;
       context.fillText(
-        `TGT ${part.widthMm.toFixed(1)}${currentLevel === 3 ? ` ±${part.toleranceMm.toFixed(1)}` : ""}  |  JAW ${jawOpeningMm.toFixed(1)} mm`,
+        `TGT ${part.widthMm.toFixed(1)}${currentLevel === 3 || currentLevel === 4 ? ` ±${part.toleranceMm.toFixed(1)}` : ""}  |  JAW ${jawOpeningMm.toFixed(1)} mm`,
         CALIPER_CENTER_X,
         panelY + 55,
       );
@@ -1849,7 +2077,7 @@
       context.textAlign = "left";
       context.font = `${fontSize(12)}px 'Segoe UI', Tahoma, sans-serif`;
       context.fillText(
-        `TARGET  ${part.widthMm.toFixed(1)} mm${currentLevel === 3 ? ` · ±${part.toleranceMm.toFixed(1)} mm` : ""}`,
+        `TARGET  ${part.widthMm.toFixed(1)} mm${currentLevel === 3 || currentLevel === 4 ? ` · ±${part.toleranceMm.toFixed(1)} mm` : ""}`,
         panelX + 20,
         panelY + 48,
       );
@@ -1901,7 +2129,7 @@
       }
     }
 
-    if (currentLevel === 3) {
+    if (currentLevel === 3 || currentLevel === 4) {
       drawLevelThreeToleranceGuides(part);
     }
 
@@ -2123,7 +2351,7 @@
     const color = aligned ? "#f4d88f" : "#b9e0df";
     const tipDirection = side === "left" ? 1 : -1;
     const glowPulse =
-      currentLevel === 3 && aligned
+      (currentLevel === 3 || currentLevel === 4) && aligned
         ? 0.82 + Math.sin(animationTime * 3) * 0.18
         : 1;
     const metalGradient = context.createLinearGradient(x - 7, 0, x + 7, 0);
@@ -2157,7 +2385,7 @@
     context.lineWidth = 0.75;
     context.stroke();
 
-    if (currentLevel === 3) {
+    if (currentLevel === 3 || currentLevel === 4) {
       context.beginPath();
       context.moveTo(x + 3, CALIPER_SCALE_Y - 6);
       context.lineTo(x + 3, 286);
@@ -2274,7 +2502,9 @@
   }
 
   function getActiveFogLayers() {
-    return currentLevel === 3 ? level3SeaFogLayers : seaFogLayers;
+    return currentLevel === 3 || currentLevel === 4
+      ? level3SeaFogLayers
+      : seaFogLayers;
   }
 
   function getSeaFogIntensity(time) {
@@ -2298,7 +2528,7 @@
         0,
         1 - Math.abs(280 - fogCenterY) / verticalRange,
       );
-      const depth = currentLevel === 3 ? layer.depth : 1;
+      const depth = currentLevel === 3 || currentLevel === 4 ? layer.depth : 1;
       const layerIntensity = Math.min(
         0.8,
         layer.opacity * depth * 2.1 * horizontalFade * verticalFade,
@@ -2314,7 +2544,8 @@
     const percentBucket = Math.round(percent / 5) * 5;
     const isFoggy = intensity >= FOG_VISIBILITY_THRESHOLD;
 
-    if (currentLevel === 3) {
+    const advancedVisibility = currentLevel === 3 || currentLevel === 4;
+    if (advancedVisibility) {
       const severity =
         intensity < 0.08 ? "clear" : intensity < 0.38 ? "moderate" : "poor";
       fogIndicator.classList.toggle("is-clear", severity === "clear");
@@ -2335,13 +2566,14 @@
     }
 
     if (percentBucket !== lastFogPercentBucket) {
-      const displayedPercent =
-        currentLevel === 3 ? 100 - percentBucket : percentBucket;
+      const displayedPercent = advancedVisibility
+        ? 100 - percentBucket
+        : percentBucket;
       fogIntensityValue.textContent = `${displayedPercent}%`;
       fogMeter.setAttribute("aria-valuenow", String(displayedPercent));
       fogMeter.setAttribute(
         "aria-valuetext",
-        currentLevel === 3
+        advancedVisibility
           ? `${displayedPercent}% visibility; ${fogStatus.textContent}`
           : `${percentBucket}% fog intensity`,
       );
@@ -2349,7 +2581,7 @@
       lastFogPercentBucket = percentBucket;
     }
 
-    if (currentLevel !== 3 && isFoggy !== lastFogMode) {
+    if (!advancedVisibility && isFoggy !== lastFogMode) {
       fogIndicator.classList.toggle("is-foggy", isFoggy);
       fogStatus.textContent = isFoggy
         ? "Fog crossing caliper · visibility reduced"
@@ -2367,12 +2599,13 @@
     }
 
     const step = 24;
-    const depth = currentLevel === 3 ? layer.depth : 1;
+    const depth = currentLevel === 3 || currentLevel === 4 ? layer.depth : 1;
     context.save();
     context.globalCompositeOperation = "screen";
     context.globalAlpha = layer.opacity * depth;
     context.shadowColor = "rgb(187 220 230 / 38%)";
-    context.shadowBlur = currentLevel === 3 ? 5 + depth * 6 : 0;
+    context.shadowBlur =
+      currentLevel === 3 || currentLevel === 4 ? 5 + depth * 6 : 0;
     context.beginPath();
     for (let localX = 0; localX <= layer.width; localX += step) {
       const centerY = getFogLayerCenterY(layer, localX, elapsed);
@@ -2496,10 +2729,10 @@
   function drawPrismRefraction(time, intensity) {
     const left = CALIPER_CENTER_X - 245;
     const right = CALIPER_CENTER_X + 245;
-    const isLevelThree = currentLevel === 3;
-    const lineCount = isLevelThree ? 4 : 3;
+    const advancedRefraction = currentLevel === 3 || currentLevel === 4;
+    const lineCount = advancedRefraction ? 4 : 3;
     const smoothIntensity = intensity * intensity * (3 - 2 * intensity);
-    const effectStrength = isLevelThree
+    const effectStrength = advancedRefraction
       ? Math.min(0.24, smoothIntensity * 0.38)
       : Math.min(0.28, intensity * 0.48);
 
@@ -2519,13 +2752,14 @@
             : index === 2
               ? "#e5a9dc"
               : "#b8c8ff";
-      context.lineWidth = index === 1 ? 1.8 : isLevelThree ? 1 : 1.2;
+      context.lineWidth =
+        index === 1 ? 1.8 : advancedRefraction ? 1 : 1.2;
       context.beginPath();
       for (let x = left; x <= right; x += 16) {
         const wave =
           Math.sin((x - CALIPER_CENTER_X) * 0.026 + time * 4.2 + index) *
-          (isLevelThree ? 1.2 + intensity * 2.2 : 1.5 + intensity * 3);
-        const y = 266 + index * (isLevelThree ? 3 : 4) + wave;
+          (advancedRefraction ? 1.2 + intensity * 2.2 : 1.5 + intensity * 3);
+        const y = 266 + index * (advancedRefraction ? 3 : 4) + wave;
         if (x === left) {
           context.moveTo(x, y);
         } else {
@@ -2544,7 +2778,7 @@
     context.lineTo(CALIPER_CENTER_X + 96, 255);
     context.stroke();
 
-    if (isLevelThree) {
+    if (advancedRefraction) {
       context.globalAlpha = effectStrength * 0.38;
       context.strokeStyle = "#f0c8e8";
       context.lineWidth = 1;
@@ -3035,6 +3269,17 @@
     beginLevelThreeButton.focus();
   }
 
+  function showLevelFourIntro() {
+    if (gameState !== GAME_STATE.LEVEL_COMPLETE || currentLevel !== 3) {
+      return;
+    }
+
+    completionScreen.hidden = true;
+    levelIntroScreen.hidden = true;
+    levelFourIntroScreen.hidden = false;
+    beginLevelFourButton.focus();
+  }
+
   function startLevelThree() {
     if (gameState !== GAME_STATE.LEVEL_COMPLETE || currentLevel !== 2) {
       return;
@@ -3074,6 +3319,7 @@
       "Animated coastal lighthouse with Level 3 sea fog, prisms, and explorer",
     );
     trainingPanel.setAttribute("aria-label", "Level 3 Sea Fog Mission");
+    trainingPanel.classList.remove("is-level-four");
     trainingPanel.classList.add("is-level-three");
     trainingEyebrow.textContent = "Level 3 Objective";
     trainingTitle.textContent = "Sea Fog Mission";
@@ -3082,6 +3328,7 @@
     partIdentityLabel.textContent = "Incoming sea-fog prism";
     polarityPanel.hidden = true;
     completionScreen.hidden = true;
+    levelFourIntroScreen.hidden = true;
     levelIntroScreen.hidden = true;
     trainingPanel.hidden = false;
     trainingPanel.classList.remove("is-paused");
@@ -3101,6 +3348,83 @@
     setCaliperControlsEnabled(true);
     setGameStatus("Sea Fog Mission: visibility is reduced, measurements remain exact.");
     jawDecreaseButton.focus();
+    startCountdown();
+    activateAudio(playPartArrivalSound);
+  }
+
+  function startLevelFour() {
+    if (gameState !== GAME_STATE.LEVEL_COMPLETE || currentLevel !== 3) {
+      return;
+    }
+
+    currentLevel = 4;
+    gameState = GAME_STATE.PLAYING;
+    clearMovementInputs();
+    level4AssemblyIndex = 0;
+    level4ConnectionsInAssembly = 0;
+    completedLevelFourConnections.clear();
+    connectedLevelFourBlockIds.clear();
+    selectedPolarityBlockIds = [];
+    measuredPolarityBlockIds = new Set();
+    activePolarityBlockId = null;
+    polarityBridgeAnimating = false;
+    completedBridges.replaceChildren();
+    fogStartTime = animationTime;
+    lastFogMode = false;
+    lastFogSeverity = "clear";
+    lastFogPercentBucket = -1;
+    fogIndicator.hidden = false;
+    fogIndicator.classList.remove(
+      "is-clear",
+      "is-foggy",
+      "is-moderate",
+      "is-poor",
+    );
+    fogStatus.textContent = "Visibility clear";
+    fogIndicatorLabel.textContent = "Visibility";
+    fogMeter.setAttribute("aria-label", "Sea-fog visibility");
+    fogIntensityValue.textContent = "100%";
+    fogMeter.setAttribute("aria-valuenow", "100");
+    fogMeter.setAttribute("aria-valuetext", "100% visibility; full sight");
+    fogMeterFill.style.width = "100%";
+    levelValue.textContent = `Level ${currentLevel} / 5`;
+    missionName.textContent = "Prism Bridge";
+    caliperHelp.textContent =
+      "Select two blocks · W/↑ close jaws · S/↓ open jaws · Enter measure · Join opposite signs";
+    canvas.setAttribute(
+      "aria-label",
+      "Animated coastal lighthouse with Level 4 prism bridge assemblies, sea fog, and explorer",
+    );
+    trainingPanel.setAttribute("aria-label", "Level 4 Prism Bridge");
+    trainingPanel.classList.remove("is-level-three");
+    trainingPanel.classList.add("is-level-four");
+    trainingEyebrow.textContent = "Level 4 Objective";
+    trainingTitle.textContent = "Prism Bridge";
+    trainingObjective.textContent =
+      "Measure four prisms to their individual tolerances, then connect two opposite-polarity pairs in each assembly.";
+    partIdentityLabel.textContent = "Selected assembly prism";
+    polarityPanel.hidden = false;
+    bridgeVisual.hidden = true;
+    bridgeVisual.classList.remove("is-locking", "is-stable");
+    completionScreen.hidden = true;
+    levelIntroScreen.hidden = true;
+    levelFourIntroScreen.hidden = true;
+    trainingPanel.hidden = false;
+    trainingPanel.classList.remove("is-paused");
+    hud.classList.remove("is-paused");
+    measurementResult.hidden = true;
+    measurementResult.classList.remove("feedback-success", "feedback-error");
+    trainingFeedback.classList.remove("feedback-success", "feedback-error");
+    trainingFeedback.textContent =
+      "Measure each selected prism, then lock positive and negative blocks into the span.";
+    remainingSeconds = 180;
+    renderTimer();
+    updateLevelProgress(0);
+    pauseButton.hidden = false;
+    pauseButton.textContent = "Pause";
+    touchControls.hidden = false;
+    setGameStatus("Prism Bridge: measure, pair, and stabilize each assembly.");
+    renderPolarityObjective();
     startCountdown();
     activateAudio(playPartArrivalSound);
   }
@@ -3148,6 +3472,7 @@
     );
     trainingPanel.setAttribute("aria-label", "Level 2 Polarity Challenge");
     trainingPanel.classList.remove("is-level-three");
+    trainingPanel.classList.remove("is-level-four");
     trainingEyebrow.textContent = "Level 2 Objective";
     trainingTitle.textContent = "Polarity Challenge";
     trainingObjective.textContent =
@@ -3159,6 +3484,7 @@
     bridgeVisual.classList.remove("is-locking", "is-stable");
     completionScreen.hidden = true;
     levelIntroScreen.hidden = true;
+    levelFourIntroScreen.hidden = true;
     trainingPanel.hidden = false;
     trainingPanel.classList.remove("is-paused");
     hud.classList.remove("is-paused");
@@ -3203,10 +3529,12 @@
     trainingPanel.classList.remove("is-paused");
     hud.classList.remove("is-paused");
     trainingPanel.classList.remove("is-level-three");
+    trainingPanel.classList.remove("is-level-four");
     trainingFeedback.textContent = "Adjust the jaws to the part width, then submit your measurement.";
     trainingPanel.hidden = false;
     polarityPanel.hidden = true;
     levelIntroScreen.hidden = true;
+    levelFourIntroScreen.hidden = true;
     startButton.hidden = true;
     startScreen.hidden = true;
     pauseButton.hidden = false;
@@ -3222,7 +3550,7 @@
       gameState = GAME_STATE.PAUSED;
       stopCountdown();
       clearMovementInputs();
-      pauseLevelThreeTransitions();
+      pauseFogTransitions();
       trainingPanel.classList.add("is-paused");
       hud.classList.add("is-paused");
       pauseAudio();
@@ -3237,7 +3565,7 @@
       gameState = GAME_STATE.PLAYING;
       trainingPanel.classList.remove("is-paused");
       hud.classList.remove("is-paused");
-      resumeLevelThreeTransitions();
+      resumeFogTransitions();
       pauseButton.textContent = "Pause";
       setCaliperControlsEnabled(true);
       touchControls.hidden = false;
@@ -3247,8 +3575,8 @@
     }
   }
 
-  function pauseLevelThreeTransitions() {
-    if (currentLevel !== 3) {
+  function pauseFogTransitions() {
+    if (currentLevel !== 3 && currentLevel !== 4) {
       return;
     }
 
@@ -3262,7 +3590,7 @@
     }
   }
 
-  function resumeLevelThreeTransitions() {
+  function resumeFogTransitions() {
     for (const animation of pausedLevelThreeTransitions) {
       if (animation.playState === "paused") {
         animation.play();
@@ -3320,6 +3648,7 @@
   pairBlocksButton.addEventListener("click", pairSelectedPolarityBlocks);
   bridgeVisual.addEventListener("animationend", finishPolarityBridge);
   beginLevelThreeButton.addEventListener("click", startLevelThree);
+  beginLevelFourButton.addEventListener("click", startLevelFour);
   continueButton.addEventListener("click", () => {
     if (gameState !== GAME_STATE.LEVEL_COMPLETE) {
       return;
@@ -3335,7 +3664,12 @@
       return;
     }
 
-    continueMessage.textContent = "Level 4 will be available in a future phase.";
+    if (currentLevel === 3) {
+      showLevelFourIntro();
+      return;
+    }
+
+    continueMessage.textContent = "Level 5 will be available in a future phase.";
     continueButton.disabled = true;
   });
 

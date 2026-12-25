@@ -196,7 +196,8 @@ h1 {
   transition: width 350ms ease;
 }
 
-.level-progress.is-level-three .level-progress-bar {
+.level-progress.is-level-three .level-progress-bar,
+.level-progress.is-level-four .level-progress-bar {
   background: linear-gradient(90deg, #79c7cf, #9be2ce, var(--gold));
   box-shadow: 0 0 14px rgb(145 240 200 / 48%);
 }
@@ -308,6 +309,32 @@ h1 {
 .training-panel.is-level-three .part-identity strong,
 .training-panel.is-level-three .training-objective strong {
   color: #a6ead9;
+}
+
+.training-panel.is-level-four {
+  border-color: rgb(237 199 119 / 56%);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(237 199 119 / 11%), transparent 62%),
+    linear-gradient(145deg, rgb(14 49 69 / 98%), rgb(7 29 47 / 99%));
+}
+
+.training-panel.is-level-four .part-counter {
+  border-color: rgb(237 199 119 / 60%);
+  background: rgb(237 199 119 / 10%);
+  color: #ffe1a1;
+}
+
+.training-panel.is-level-four .part-identity {
+  border-left-color: #edc777;
+}
+
+.training-panel.is-level-four .part-identity strong,
+.training-panel.is-level-four .training-objective strong {
+  color: #ffe1a1;
+}
+
+.training-panel.is-level-four .polarity-tray {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .polarity-panel {
@@ -599,6 +626,15 @@ h1 {
 
 .polarity-block-button.is-measured .polarity-block-state {
   color: #9ce2c2;
+}
+
+.polarity-block-button.is-connected {
+  border-color: rgb(237 199 119 / 60%);
+  background: linear-gradient(145deg, #4b4938, #273744 78%);
+}
+
+.polarity-block-button.is-connected .polarity-block-state {
+  color: #ffe1a1;
 }
 
 .pair-selection-status {
@@ -916,6 +952,11 @@ h1 {
   pointer-events: none;
 }
 
+.training-panel.is-paused .fog-indicator,
+.training-panel.is-paused .fog-meter-fill {
+  transition: none;
+}
+
 #measuredWidth.jaw-adjusted {
   animation: jaw-adjust 220ms ease-out;
 }
@@ -1050,6 +1091,13 @@ h1 {
     0 28px 90px rgb(0 0 0 / 54%),
     inset 0 1px rgb(255 255 255 / 8%);
   text-align: center;
+}
+
+.level-four-intro-card {
+  border-color: rgb(237 199 119 / 72%);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(237 199 119 / 18%), transparent 65%),
+    linear-gradient(145deg, #153b50, #071c30 76%);
 }
 
 .mission-objectives {
@@ -1484,6 +1532,10 @@ h1 {
 
   .polarity-panel {
     padding: 10px;
+  }
+
+  .training-panel.is-level-four .polarity-tray {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .submit-measurement {
