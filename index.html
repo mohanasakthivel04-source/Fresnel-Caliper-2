@@ -218,9 +218,19 @@
         <p id="gameStatus" class="game-status" aria-live="polite">
           Welcome, Lighthouse Explorer!
         </p>
-        <button id="pauseButton" class="game-button pause-button" type="button" hidden>
-          Pause
-        </button>
+        <div class="game-actions">
+          <button
+            id="soundToggleButton"
+            class="game-button sound-button"
+            type="button"
+            aria-pressed="true"
+          >
+            Sound: ON
+          </button>
+          <button id="pauseButton" class="game-button pause-button" type="button" hidden>
+            Pause
+          </button>
+        </div>
       </section>
 
       <footer class="game-footer">

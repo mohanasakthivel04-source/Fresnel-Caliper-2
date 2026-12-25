@@ -23,6 +23,7 @@
   const finalScoreDisplay = document.getElementById("finalScore");
   const continueMessage = document.getElementById("continueMessage");
   const continueButton = document.getElementById("continueButton");
+  const soundToggleButton = document.getElementById("soundToggleButton");
   const touchControls = document.getElementById("touchControls");
   const movementButtons = Array.from(document.querySelectorAll(".move-button"));
   const gameStatus = document.getElementById("gameStatus");
@@ -62,6 +63,7 @@
     !(finalScoreDisplay instanceof HTMLElement) ||
     !(continueMessage instanceof HTMLElement) ||
     !(continueButton instanceof HTMLButtonElement) ||
+    !(soundToggleButton instanceof HTMLButtonElement) ||
     !(touchControls instanceof HTMLElement) ||
     movementButtons.length !== 2 ||
     movementButtons.some(
@@ -110,6 +112,11 @@
   let loadingTimer;
   let countdownTimer = null;
   let previousAnimationTime = null;
+  let audioContext = null;
+  let audioTransitionPromise = null;
+  let soundEnabled = true;
+  const activeSoundNodes = new Set();
+  const audioReadyCallbacks = new Set();
   const pressedKeys = new Set();
   const mobileInputs = new Map();
   const MOVEMENT_KEYS = new Set(["arrowleft", "arrowright", "a", "d"]);
@@ -138,6 +145,7 @@
   ];
   let currentPartIndex = 0;
   let jawOpeningMm = trainingParts[0].widthMm + 1.5;
+  let renderedJawOpeningMm = jawOpeningMm;
   let partArrivalProgress = 1;
   const player = {
     x: CANVAS_WIDTH * 0.65,
@@ -226,6 +234,204 @@
     { startX: 620, y: 82, scale: 0.62, speed: 7, opacity: 0.12 },
     { startX: 910, y: 150, scale: 0.78, speed: 4, opacity: 0.09 },
   ];
+
+  function updateSoundToggle() {
+    soundToggleButton.textContent = soundEnabled ? "Sound: ON" : "Sound: OFF";
+    soundToggleButton.setAttribute("aria-pressed", String(soundEnabled));
+    soundToggleButton.setAttribute(
+      "aria-label",
+      soundEnabled ? "Turn game sound off" : "Turn game sound on",
+    );
+  }
+
+  function reportAudioFailure(error) {
+    soundEnabled = false;
+    audioReadyCallbacks.clear();
+    soundToggleButton.disabled = true;
+    updateSoundToggle();
+    setGameStatus("Audio is unavailable; gameplay will continue without sound.");
+    console.error("Fresnel Caliper could not start Web Audio.", error);
+  }
+
+  function flushAudioReadyCallbacks() {
+    if (
+      !soundEnabled ||
+      !audioContext ||
+      audioContext.state !== "running" ||
+      gameState === GAME_STATE.PAUSED ||
+      gameState === GAME_STATE.GAME_OVER
+    ) {
+      return;
+    }
+
+    const callbacks = Array.from(audioReadyCallbacks);
+    audioReadyCallbacks.clear();
+    for (const callback of callbacks) {
+      callback();
+    }
+  }
+
+  function synchronizeAudioState() {
+    if (!audioContext) {
+      return;
+    }
+
+    const shouldRun =
+      soundEnabled &&
+      gameState !== GAME_STATE.PAUSED &&
+      gameState !== GAME_STATE.GAME_OVER;
+
+    if (shouldRun && audioContext.state === "running") {
+      flushAudioReadyCallbacks();
+      return;
+    }
+    if (!shouldRun && audioContext.state === "suspended") {
+      return;
+    }
+    if (audioTransitionPromise) {
+      return;
+    }
+
+    try {
+      const transitionPromise = shouldRun
+        ? audioContext.resume()
+        : audioContext.suspend();
+      audioTransitionPromise = transitionPromise;
+      transitionPromise.then(
+        () => {
+          if (audioTransitionPromise === transitionPromise) {
+            audioTransitionPromise = null;
+          }
+          const shouldRunNow =
+            soundEnabled &&
+            gameState !== GAME_STATE.PAUSED &&
+            gameState !== GAME_STATE.GAME_OVER;
+          if (shouldRunNow && audioContext.state === "running") {
+            flushAudioReadyCallbacks();
+          } else if (
+            (shouldRunNow && audioContext.state !== "running") ||
+            (!shouldRunNow && audioContext.state !== "suspended")
+          ) {
+            synchronizeAudioState();
+          }
+        },
+        (error) => {
+          if (audioTransitionPromise === transitionPromise) {
+            audioTransitionPromise = null;
+          }
+          reportAudioFailure(error);
+        },
+      );
+    } catch (error) {
+      audioTransitionPromise = null;
+      reportAudioFailure(error);
+    }
+  }
+
+  function activateAudio(onReady) {
+    if (
+      !soundEnabled ||
+      gameState === GAME_STATE.PAUSED ||
+      gameState === GAME_STATE.GAME_OVER
+    ) {
+      return;
+    }
+
+    if (!audioContext) {
+      const AudioContextConstructor =
+        window.AudioContext || window.webkitAudioContext;
+      if (typeof AudioContextConstructor !== "function") {
+        reportAudioFailure(new Error("Web Audio API is not supported."));
+        return;
+      }
+
+      try {
+        audioContext = new AudioContextConstructor();
+      } catch (error) {
+        reportAudioFailure(error);
+        return;
+      }
+    }
+
+    if (onReady) {
+      audioReadyCallbacks.add(onReady);
+    }
+
+    synchronizeAudioState();
+  }
+
+  function pauseAudio() {
+    if (!audioContext) {
+      return;
+    }
+
+    const now = audioContext.currentTime;
+    for (const soundNode of activeSoundNodes) {
+      soundNode.envelope.gain.cancelScheduledValues(now);
+      soundNode.envelope.gain.setTargetAtTime(0.0001, now, 0.006);
+    }
+    activeSoundNodes.clear();
+    audioReadyCallbacks.clear();
+
+    synchronizeAudioState();
+  }
+
+  function playTone(startFrequency, endFrequency, duration, delay, volume, type) {
+    if (
+      !soundEnabled ||
+      !audioContext ||
+      audioContext.state !== "running" ||
+      (gameState !== GAME_STATE.PLAYING &&
+        gameState !== GAME_STATE.LEVEL_COMPLETE)
+    ) {
+      return;
+    }
+
+    const startTime = audioContext.currentTime + delay;
+    const oscillator = audioContext.createOscillator();
+    const envelope = audioContext.createGain();
+    const soundNode = { oscillator, envelope };
+
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(startFrequency, startTime);
+    oscillator.frequency.exponentialRampToValueAtTime(
+      endFrequency,
+      startTime + duration,
+    );
+    envelope.gain.setValueAtTime(0.0001, startTime);
+    envelope.gain.exponentialRampToValueAtTime(volume, startTime + 0.025);
+    envelope.gain.exponentialRampToValueAtTime(
+      0.0001,
+      startTime + duration,
+    );
+    oscillator.connect(envelope);
+    envelope.connect(audioContext.destination);
+    activeSoundNodes.add(soundNode);
+    oscillator.onended = () => activeSoundNodes.delete(soundNode);
+    oscillator.start(startTime);
+    oscillator.stop(startTime + duration + 0.02);
+  }
+
+  function playPartArrivalSound(delay = 0) {
+    playTone(587.33, 739.99, 0.14, delay, 0.035, "sine");
+    playTone(783.99, 987.77, 0.18, delay + 0.08, 0.028, "sine");
+  }
+
+  function playSuccessSound() {
+    playTone(523.25, 659.25, 0.14, 0, 0.04, "triangle");
+    playTone(659.25, 783.99, 0.17, 0.075, 0.035, "sine");
+    playTone(783.99, 1046.5, 0.22, 0.15, 0.03, "sine");
+  }
+
+  function playErrorSound() {
+    playTone(329.63, 246.94, 0.2, 0, 0.026, "sine");
+  }
+
+  function playLevelCompletionSound() {
+    playTone(392, 523.25, 0.28, 0.4, 0.035, "sine");
+    playTone(523.25, 659.25, 0.32, 0.52, 0.032, "sine");
+    playTone(659.25, 783.99, 0.42, 0.64, 0.028, "triangle");
+  }
 
   function renderTimer() {
     const minutes = Math.floor(remainingSeconds / 60);
@@ -328,6 +534,9 @@
       Math.min(CALIPER_MAX_WIDTH_MM, Math.round(nextWidth * 10) / 10),
     );
     renderTrainingReadouts();
+    measuredWidthDisplay.classList.remove("jaw-adjusted");
+    void measuredWidthDisplay.offsetWidth;
+    measuredWidthDisplay.classList.add("jaw-adjusted");
   }
 
   function submitMeasurement() {
@@ -345,6 +554,7 @@
     showMeasurementResult(part, jawOpeningMm, isAccurate);
 
     if (isAccurate) {
+      playSuccessSound();
       score += 100;
       renderScore();
       currentPartIndex += 1;
@@ -354,6 +564,7 @@
         gameState = GAME_STATE.LEVEL_COMPLETE;
         stopCountdown();
         clearMovementInputs();
+        playLevelCompletionSound();
         pauseButton.hidden = true;
         touchControls.hidden = true;
         setCaliperControlsEnabled(false);
@@ -371,6 +582,7 @@
 
       jawOpeningMm = getCurrentTrainingPart().widthMm + 1.5;
       partArrivalProgress = 0;
+      playPartArrivalSound(0.4);
       renderTrainingReadouts();
       setTrainingFeedback(
         `Correct! +100 points. Now measure part ${currentPartIndex + 1}.`,
@@ -380,6 +592,7 @@
       return;
     }
 
+    playErrorSound();
     updateLives(playerLives - 1);
     if (playerLives === 0) {
       gameState = GAME_STATE.GAME_OVER;
@@ -430,6 +643,8 @@
         stopCountdown();
         gameState = GAME_STATE.GAME_OVER;
         clearMovementInputs();
+        pauseAudio();
+        trainingPanel.classList.remove("is-paused");
         pauseButton.hidden = true;
         touchControls.hidden = true;
         setCaliperControlsEnabled(false);
@@ -456,6 +671,11 @@
     }
 
     partArrivalProgress = Math.min(1, partArrivalProgress + deltaTime * 1.8);
+    renderedJawOpeningMm +=
+      (jawOpeningMm - renderedJawOpeningMm) * Math.min(1, deltaTime * 16);
+    if (Math.abs(jawOpeningMm - renderedJawOpeningMm) < 0.01) {
+      renderedJawOpeningMm = jawOpeningMm;
+    }
     const leftPressed =
       pressedKeys.has("arrowleft") ||
       pressedKeys.has("a") ||
@@ -677,7 +897,7 @@
     const fontScale = CANVAS_WIDTH / Math.max(canvas.clientWidth, 1);
     const fontSize = (size) => size * fontScale;
     const compactLayout = canvas.clientWidth < 520;
-    const openingPixels = jawOpeningMm * CALIPER_PIXELS_PER_MM;
+    const openingPixels = renderedJawOpeningMm * CALIPER_PIXELS_PER_MM;
     const leftJawX = CALIPER_CENTER_X - openingPixels / 2;
     const rightJawX = CALIPER_CENTER_X + openingPixels / 2;
     const aligned =
@@ -858,6 +1078,7 @@
     bevel.addColorStop(1, "#233e4c");
 
     context.save();
+    context.globalAlpha = 0.55 + partArrivalProgress * 0.45;
     context.beginPath();
     if (part.shape === "cylinder") {
       const radius = height / 2;
@@ -1524,6 +1745,7 @@
     clearMovementInputs();
     currentPartIndex = 0;
     jawOpeningMm = trainingParts[0].widthMm + 1.5;
+    renderedJawOpeningMm = jawOpeningMm;
     partArrivalProgress = 0;
     updateLevelProgress(0);
     renderTrainingReadouts();
@@ -1531,6 +1753,8 @@
     measurementResult.hidden = true;
     measurementResult.classList.remove("feedback-success", "feedback-error");
     trainingFeedback.classList.remove("feedback-success", "feedback-error");
+    measuredWidthDisplay.classList.remove("jaw-adjusted");
+    trainingPanel.classList.remove("is-paused");
     trainingFeedback.textContent = "Adjust the jaws to the part width, then submit your measurement.";
     trainingPanel.hidden = false;
     startButton.hidden = true;
@@ -1540,6 +1764,7 @@
     pauseButton.textContent = "Pause";
     setGameStatus("Mission in Progress");
     startCountdown();
+    activateAudio(playPartArrivalSound);
   }
 
   function togglePause() {
@@ -1547,6 +1772,8 @@
       gameState = GAME_STATE.PAUSED;
       stopCountdown();
       clearMovementInputs();
+      trainingPanel.classList.add("is-paused");
+      pauseAudio();
       setCaliperControlsEnabled(false);
       pauseButton.textContent = "Resume";
       touchControls.hidden = true;
@@ -1556,11 +1783,23 @@
 
     if (gameState === GAME_STATE.PAUSED) {
       gameState = GAME_STATE.PLAYING;
+      trainingPanel.classList.remove("is-paused");
       pauseButton.textContent = "Pause";
       setCaliperControlsEnabled(true);
       touchControls.hidden = false;
       setGameStatus("Mission in Progress");
       startCountdown();
+      activateAudio();
+    }
+  }
+
+  function toggleSound() {
+    soundEnabled = !soundEnabled;
+    updateSoundToggle();
+    if (soundEnabled) {
+      activateAudio();
+    } else {
+      pauseAudio();
     }
   }
 
@@ -1586,6 +1825,7 @@
   submitMeasurementButton.addEventListener("click", submitMeasurement);
   startButton.addEventListener("click", startGame);
   pauseButton.addEventListener("click", togglePause);
+  soundToggleButton.addEventListener("click", toggleSound);
   continueButton.addEventListener("click", () => {
     if (gameState !== GAME_STATE.LEVEL_COMPLETE) {
       return;
@@ -1600,6 +1840,7 @@
   renderTimer();
   updateLives(playerLives);
   updateLevelProgress(levelProgressPercent);
+  updateSoundToggle();
   renderTrainingReadouts();
   setGameStatus("Welcome, Lighthouse Explorer!");
 

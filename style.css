@@ -437,6 +437,16 @@ h1 {
   animation: feedback-error 360ms ease-out;
 }
 
+.training-panel.is-paused .measurement-result,
+.training-panel.is-paused .training-feedback,
+.training-panel.is-paused #measuredWidth {
+  animation-play-state: paused;
+}
+
+#measuredWidth.jaw-adjusted {
+  animation: jaw-adjust 220ms ease-out;
+}
+
 #gameCanvas {
   display: block;
   width: 100%;
@@ -693,6 +703,12 @@ h1 {
   font-size: 1rem;
 }
 
+.game-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .pause-button {
   min-width: 112px;
   padding: 8px 16px;
@@ -703,6 +719,31 @@ h1 {
 .pause-button:hover {
   background: rgb(237 199 119 / 12%);
   color: #ffe4a5;
+}
+
+.sound-button {
+  min-width: 110px;
+  padding: 8px 12px;
+  border-color: rgb(126 198 190 / 65%);
+  background: transparent;
+  color: #bfe3dc;
+  font-size: 0.82rem;
+}
+
+.sound-button[aria-pressed="true"] {
+  border-color: rgb(137 224 187 / 72%);
+  color: #9ce2c2;
+}
+
+.sound-button:hover {
+  border-color: var(--gold);
+  background: rgb(237 199 119 / 12%);
+  color: #ffe4a5;
+}
+
+.sound-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 
 .game-footer {
@@ -763,6 +804,26 @@ h1 {
 
   to {
     opacity: 1;
+  }
+}
+
+@keyframes jaw-adjust {
+  0% {
+    color: #fff2ce;
+    text-shadow: 0 0 0 rgb(137 224 187 / 0%);
+    transform: scale(1);
+  }
+
+  45% {
+    color: #a6f1d5;
+    text-shadow: 0 0 12px rgb(137 224 187 / 70%);
+    transform: scale(1.08);
+  }
+
+  100% {
+    color: #fff2ce;
+    text-shadow: 0 0 0 rgb(137 224 187 / 0%);
+    transform: scale(1);
   }
 }
 
@@ -862,7 +923,12 @@ h1 {
   }
 
   .game-status-bar {
+    flex-direction: column;
     align-items: stretch;
+  }
+
+  .game-actions {
+    justify-content: center;
   }
 
   .touch-controls {
@@ -883,8 +949,15 @@ h1 {
   }
 
   .pause-button {
-    min-width: 96px;
+    min-width: 0;
     padding-inline: 12px;
+  }
+
+  .pause-button,
+  .sound-button {
+    min-height: 44px;
+    flex: 1 1 0;
+    max-width: 160px;
   }
 }
 
