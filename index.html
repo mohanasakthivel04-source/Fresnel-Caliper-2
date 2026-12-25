@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Fresnel Caliper - a coastal lighthouse-inspired canvas game."
+    />
+    <title>Fresnel Caliper</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="game-header">
+        <p class="eyebrow">A coastal canvas adventure</p>
+        <h1>Fresnel Caliper</h1>
+        <p class="subtitle">Find your bearing beneath the lighthouse beam.</p>
+      </header>
+
+      <section class="game-container" aria-label="Fresnel Caliper game">
+        <canvas
+          id="gameCanvas"
+          width="960"
+          height="540"
+          aria-label="Game display"
+        >
+          Your browser does not support the HTML5 Canvas.
+        </canvas>
+
+        <div id="startScreen" class="game-controls">
+          <div id="loadingScreen" class="loading-screen" aria-live="polite">
+            <p id="loadingMessage">Preparing the coast...</p>
+            <div
+              class="loading-track"
+              role="progressbar"
+              aria-label="Loading game"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+            >
+              <span id="loadingProgress" class="loading-progress"></span>
+            </div>
+            <p id="loadingPercent" class="loading-percent">0%</p>
+          </div>
+
+          <button id="startButton" class="start-button" type="button" hidden>
+            Start Game
+          </button>
+        </div>
+      </section>
+
+      <footer class="game-footer">
+        <span>EST. 1887</span>
+        <span>Keep the light</span>
+      </footer>
+    </main>
+  </body>
+</html>
