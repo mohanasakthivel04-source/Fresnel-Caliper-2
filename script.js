@@ -39,6 +39,8 @@
   const jawDecreaseButton = document.getElementById("jawDecrease");
   const jawIncreaseButton = document.getElementById("jawIncrease");
   const submitMeasurementButton = document.getElementById("submitMeasurement");
+  const levelIntroScreen = document.getElementById("levelIntroScreen");
+  const beginLevelThreeButton = document.getElementById("beginLevelThreeButton");
   const completionScreen = document.getElementById("completionScreen");
   const completionTitle = document.getElementById("completionTitle");
   const finalScoreDisplay = document.getElementById("finalScore");
@@ -104,6 +106,8 @@
     !(jawDecreaseButton instanceof HTMLButtonElement) ||
     !(jawIncreaseButton instanceof HTMLButtonElement) ||
     !(submitMeasurementButton instanceof HTMLButtonElement) ||
+    !(levelIntroScreen instanceof HTMLElement) ||
+    !(beginLevelThreeButton instanceof HTMLButtonElement) ||
     !(completionScreen instanceof HTMLElement) ||
     !(completionTitle instanceof HTMLElement) ||
     !(finalScoreDisplay instanceof HTMLElement) ||
@@ -197,6 +201,29 @@
     { widthMm: 18.5, color: "#65869a", shape: "triangle", label: "Triangular prism" },
     { widthMm: 25, color: "#b17a54", shape: "hexagon", label: "Hexagonal prism" },
   ];
+  const level3Objectives = [
+    {
+      widthMm: 13.5,
+      toleranceMm: 0.5,
+      color: "#63a8a9",
+      shape: "cylinder",
+      label: "Harbor-glass cylinder",
+    },
+    {
+      widthMm: 21,
+      toleranceMm: 0.4,
+      color: "#7795ad",
+      shape: "triangle",
+      label: "Fog-bell prism",
+    },
+    {
+      widthMm: 27.5,
+      toleranceMm: 0.3,
+      color: "#b78359",
+      shape: "hexagon",
+      label: "Stormlight prism",
+    },
+  ];
   const polarityObjectives = [
     {
       title: "Tidegate Span",
@@ -226,7 +253,54 @@
       ],
     },
   ];
+  const level3SeaFogLayers = [
+    {
+      y: 245,
+      width: 640,
+      height: 78,
+      speed: 34,
+      opacity: 0.28,
+      amplitude: 10,
+      frequency: 0.014,
+      phase: 850,
+      wavePhase: 0.9,
+    },
+    {
+      y: 272,
+      width: 540,
+      height: 66,
+      speed: -48,
+      opacity: 0.25,
+      amplitude: 8,
+      frequency: 0.019,
+      phase: 1450,
+      wavePhase: 2.1,
+    },
+    {
+      y: 296,
+      width: 440,
+      height: 58,
+      speed: 58,
+      opacity: 0.22,
+      amplitude: 7,
+      frequency: 0.024,
+      phase: 620,
+      wavePhase: 3.3,
+    },
+    {
+      y: 260,
+      width: 500,
+      height: 52,
+      speed: -26,
+      opacity: 0.19,
+      amplitude: 6,
+      frequency: 0.027,
+      phase: 1160,
+      wavePhase: 4.1,
+    },
+  ];
   let currentPartIndex = 0;
+  const completedLevel3Objectives = new Set();
   let partTransitioning = false;
   let level2ObjectiveIndex = 0;
   const completedPolarityObjectives = new Set();
@@ -598,7 +672,15 @@
   }
 
   function getCurrentTrainingPart() {
-    return trainingParts[currentPartIndex] || null;
+    const objectives =
+      currentLevel === 3 ? level3Objectives : trainingParts;
+    return objectives[currentPartIndex] || null;
+  }
+
+  function getMeasurementTolerance(part) {
+    return currentLevel === 3
+      ? part.toleranceMm
+      : MEASUREMENT_TOLERANCE_MM;
   }
 
   function getCurrentPolarityObjective() {
@@ -815,17 +897,26 @@
       return;
     }
 
+    const objectives =
+      currentLevel === 3 ? level3Objectives : trainingParts;
     const part = getCurrentTrainingPart();
     if (!part) {
-      partCounter.textContent = `${trainingParts.length} / ${trainingParts.length} complete`;
-      partShapeLabel.textContent = "Training complete";
+      partCounter.textContent = `${objectives.length} / ${objectives.length} complete`;
+      partShapeLabel.textContent =
+        currentLevel === 3 ? "Sea Fog Mission complete" : "Training complete";
       targetWidthDisplay.textContent = "Complete";
       measuredWidthDisplay.textContent = "--";
       return;
     }
 
-    partCounter.textContent = `Part ${currentPartIndex + 1} of ${trainingParts.length}`;
-    partShapeLabel.textContent = part.label;
+    partCounter.textContent =
+      currentLevel === 3
+        ? `Objective ${currentPartIndex + 1} of ${objectives.length}`
+        : `Part ${currentPartIndex + 1} of ${objectives.length}`;
+    partShapeLabel.textContent =
+      currentLevel === 3
+        ? `${part.label} · ±${part.toleranceMm.toFixed(1)} mm`
+        : part.label;
     targetWidthDisplay.textContent = `${part.widthMm.toFixed(1)} mm`;
     measuredWidthDisplay.textContent = `${jawOpeningMm.toFixed(1)} mm`;
   }
@@ -836,12 +927,17 @@
     element.classList.add(resultClass);
   }
 
-  function showMeasurementResult(part, measuredWidth, isAccurate) {
+  function showMeasurementResult(
+    part,
+    measuredWidth,
+    isAccurate,
+    tolerance = MEASUREMENT_TOLERANCE_MM,
+  ) {
     measurementResult.hidden = false;
     resultOutcome.textContent = isAccurate ? "Measurement accepted" : "Outside tolerance";
     resultTarget.textContent = `${part.widthMm.toFixed(1)} mm`;
     resultMeasured.textContent = `${measuredWidth.toFixed(1)} mm`;
-    resultTolerance.textContent = `±${MEASUREMENT_TOLERANCE_MM.toFixed(1)} mm`;
+    resultTolerance.textContent = `±${tolerance.toFixed(1)} mm`;
     replayFeedbackAnimation(
       measurementResult,
       isAccurate ? "feedback-success" : "feedback-error",
@@ -858,9 +954,9 @@
 
   function setCaliperControlsEnabled(enabled) {
     const hasActiveBlock =
-      currentLevel === 1
-        ? Boolean(getCurrentTrainingPart())
-        : Boolean(getActivePolarityBlock());
+      currentLevel === 2
+        ? Boolean(getActivePolarityBlock())
+        : Boolean(getCurrentTrainingPart());
     jawDecreaseButton.disabled = !enabled || !hasActiveBlock;
     jawIncreaseButton.disabled = !enabled || !hasActiveBlock;
     submitMeasurementButton.disabled =
@@ -871,7 +967,8 @@
   function adjustJaws(direction) {
     if (
       gameState !== GAME_STATE.PLAYING ||
-      (currentLevel === 1 && !getCurrentTrainingPart()) ||
+      ((currentLevel === 1 || currentLevel === 3) &&
+        !getCurrentTrainingPart()) ||
       (currentLevel === 2 && !getActivePolarityBlock())
     ) {
       return;
@@ -943,6 +1040,7 @@
     continueMessage.textContent = nextMessage;
     continueButton.disabled = false;
     continueButton.textContent = buttonLabel;
+    levelIntroScreen.hidden = true;
     completionScreen.hidden = false;
     continueButton.focus();
   }
@@ -956,8 +1054,17 @@
     pauseButton.hidden = true;
     touchControls.hidden = true;
     setCaliperControlsEnabled(false);
-    setTrainingFeedback("No lives remain. Training is over.", false);
-    setGameStatus("Training over - no lives remain.");
+    setTrainingFeedback(
+      currentLevel === 3
+        ? "No lives remain. The Sea Fog Mission is over."
+        : "No lives remain. Training is over.",
+      false,
+    );
+    setGameStatus(
+      currentLevel === 3
+        ? "Sea Fog Mission over - no lives remain."
+        : "Training over - no lives remain.",
+    );
   }
 
   function submitPolarityMeasurement() {
@@ -1103,8 +1210,8 @@
         "Level 2 · Polarity Challenge",
         "Polarity Challenge Complete!",
         "All three opposite-polarity bridges are stable. The coast is secure.",
-        "Level 3 will be available in a future phase.",
-        "Continue",
+        "Continue to Level 3: Sea Fog Mission.",
+        "Continue to Level 3",
       );
       return;
     }
@@ -1132,32 +1239,60 @@
     }
 
     const part = getCurrentTrainingPart();
-    if (!part) {
+    if (
+      !part ||
+      (currentLevel === 3 &&
+        completedLevel3Objectives.has(currentPartIndex))
+    ) {
       return;
     }
 
     const difference = Math.abs(jawOpeningMm - part.widthMm);
-    const isAccurate = difference <= MEASUREMENT_TOLERANCE_MM;
-    showMeasurementResult(part, jawOpeningMm, isAccurate);
+    const tolerance = getMeasurementTolerance(part);
+    const isAccurate = difference <= tolerance;
+    showMeasurementResult(part, jawOpeningMm, isAccurate, tolerance);
 
     if (isAccurate) {
       playSuccessSound();
+      if (currentLevel === 3) {
+        completedLevel3Objectives.add(currentPartIndex);
+      }
       score += 100;
       renderScore();
       currentPartIndex += 1;
-      updateLevelProgress((currentPartIndex / trainingParts.length) * 100);
+      const objectives =
+        currentLevel === 3 ? level3Objectives : trainingParts;
+      updateLevelProgress((currentPartIndex / objectives.length) * 100);
 
-      if (currentPartIndex === trainingParts.length) {
+      if (currentPartIndex === objectives.length) {
         renderTrainingReadouts();
-        setTrainingFeedback("All three parts measured correctly. Level 1 complete!", true);
-        setGameStatus("Level 1 Complete!");
-        showLevelCompletion(
-          "Level 1 · Beacon-Prism Caliper",
-          "Training Complete!",
-          "Every prism measured true. The lighthouse keeper is proud of you.",
-          "Continue to Level 2: Polarity Challenge.",
-          "Continue to Level 2",
-        );
+        if (currentLevel === 3) {
+          setTrainingFeedback(
+            "All three sea-fog objectives are complete. Level 3 complete!",
+            true,
+          );
+          setGameStatus("Sea Fog Mission complete!");
+          showLevelCompletion(
+            "Level 3 · Sea Fog Mission",
+            "Sea Fog Mission Complete!",
+            "Every prism was measured within its exact tolerance through the moving fog.",
+            "Level 4 will be available in a future phase.",
+            "Continue",
+          );
+        } else {
+          setTrainingFeedback(
+            "All three parts measured correctly. Level 1 complete!",
+            true,
+          );
+          setGameStatus("Level 1 Complete!");
+          showLevelCompletion(
+            "Level 1 · Beacon-Prism Caliper",
+            "Training Complete!",
+            "Every prism measured true. The lighthouse keeper is proud of you.",
+            "Continue to Level 2: Polarity Challenge.",
+            "Continue to Level 2",
+          );
+        }
         return;
       }
 
@@ -1168,7 +1303,9 @@
       playPartArrivalSound(0.4);
       renderTrainingReadouts();
       setTrainingFeedback(
-        `Correct! +100 points. Now measure part ${currentPartIndex + 1}.`,
+        currentLevel === 3
+          ? `Correct! +100 points. Now measure objective ${currentPartIndex + 1}.`
+          : `Correct! +100 points. Now measure part ${currentPartIndex + 1}.`,
         true,
       );
       setGameStatus("Mission in Progress");
@@ -1184,8 +1321,8 @@
 
     const differenceText = difference.toFixed(1);
     setTrainingFeedback(
-      `Not within ±${MEASUREMENT_TOLERANCE_MM.toFixed(1)} mm. ` +
-        `${differenceText} mm off; one life lost. Adjust and try again.`,
+      `Not within ±${tolerance.toFixed(1)} mm. ${differenceText} mm off; ` +
+        "one life lost. Adjust and try again.",
       false,
     );
     setGameStatus("Measurement needs adjustment");
@@ -1224,8 +1361,13 @@
         pauseButton.hidden = true;
         touchControls.hidden = true;
         setCaliperControlsEnabled(false);
-        trainingFeedback.textContent = "Time ran out before training was complete.";
-        setGameStatus("Time is up!");
+        trainingFeedback.textContent =
+          currentLevel === 3
+            ? "Time ran out before the Sea Fog Mission was complete."
+            : "Time ran out before training was complete.";
+        setGameStatus(
+          currentLevel === 3 ? "Sea Fog Mission time is up!" : "Time is up!",
+        );
       }
     }, 1000);
   }
@@ -1442,7 +1584,7 @@
     if (!trainingPanel.hidden) {
       drawCaliper();
     }
-    if (currentLevel === 2) {
+    if (currentLevel === 2 || currentLevel === 3) {
       const fogIntensity = getSeaFogIntensity(time);
       updateFogIndicator(fogIntensity);
       drawSeaFog(time);
@@ -1459,7 +1601,15 @@
     } else if (gameState === GAME_STATE.LEVEL_COMPLETE) {
       drawCanvasMessage("Level Complete!");
     } else if (gameState === GAME_STATE.GAME_OVER) {
-      drawCanvasMessage(playerLives === 0 ? "Training Over" : "Time is up!");
+      drawCanvasMessage(
+        playerLives === 0
+          ? currentLevel === 3
+            ? "Mission Failed"
+            : "Training Over"
+          : currentLevel === 3
+            ? "Mission time expired"
+            : "Time is up!",
+      );
     }
   }
 
@@ -1496,12 +1646,45 @@
     const panelY = 142;
     const panelWidth = 620;
     const panelHeight = 210;
+    const fontScale = CANVAS_WIDTH / Math.max(canvas.clientWidth, 1);
+    const fontSize = (size) => size * fontScale;
+    const compactLayout = canvas.clientWidth < 520;
     const part =
-      currentLevel === 1
-        ? getCurrentTrainingPart()
-        : getActivePolarityBlock();
+      currentLevel === 2
+        ? getActivePolarityBlock()
+        : getCurrentTrainingPart();
     const objective =
       currentLevel === 2 ? getCurrentPolarityObjective() : null;
+    const caliperTitle =
+      currentLevel === 1
+        ? compactLayout
+          ? "PRISM CALIPER"
+          : "LEVEL 1  /  BEACON-PRISM CALIPER"
+        : currentLevel === 2
+          ? compactLayout
+            ? "POLARITY CALIPER"
+            : "LEVEL 2  /  POLARITY CHALLENGE"
+          : compactLayout
+            ? "SEA FOG CALIPER"
+            : "LEVEL 3  /  SEA FOG MISSION";
+    const objectiveLabel =
+      currentLevel === 1
+        ? part
+          ? compactLayout
+            ? `PART ${currentPartIndex + 1}/${trainingParts.length}`
+            : `PART ${currentPartIndex + 1} OF ${trainingParts.length}`
+          : "TRAINING COMPLETE"
+        : currentLevel === 2
+          ? objective
+            ? compactLayout
+              ? `PAIR ${level2ObjectiveIndex + 1}/${polarityObjectives.length}`
+              : `OBJECTIVE ${level2ObjectiveIndex + 1} OF ${polarityObjectives.length}`
+            : "BRIDGES COMPLETE"
+          : part
+            ? compactLayout
+              ? `OBJECTIVE ${currentPartIndex + 1}/${level3Objectives.length}`
+              : `OBJECTIVE ${currentPartIndex + 1} OF ${level3Objectives.length}`
+            : "MISSION COMPLETE";
     const displayPart =
       part && currentLevel === 2
         ? {
@@ -1510,15 +1693,13 @@
               part.polarity === "positive" ? "#398f88" : "#ae684c",
           }
         : part;
-    const fontScale = CANVAS_WIDTH / Math.max(canvas.clientWidth, 1);
-    const fontSize = (size) => size * fontScale;
-    const compactLayout = canvas.clientWidth < 520;
     const openingPixels = renderedJawOpeningMm * CALIPER_PIXELS_PER_MM;
     const leftJawX = CALIPER_CENTER_X - openingPixels / 2;
     const rightJawX = CALIPER_CENTER_X + openingPixels / 2;
     const aligned =
       part !== null &&
-      Math.abs(jawOpeningMm - part.widthMm) <= MEASUREMENT_TOLERANCE_MM;
+      Math.abs(jawOpeningMm - part.widthMm) <=
+        getMeasurementTolerance(part);
 
     context.save();
     context.beginPath();
@@ -1547,35 +1728,11 @@
     context.textBaseline = "middle";
     context.fillStyle = "#edc777";
     context.font = `700 ${fontSize(compactLayout ? 12 : 14)}px 'Segoe UI', Tahoma, sans-serif`;
-    context.fillText(
-      compactLayout
-        ? currentLevel === 1
-          ? "PRISM CALIPER"
-          : "POLARITY CALIPER"
-        : currentLevel === 1
-          ? "LEVEL 1  /  BEACON-PRISM CALIPER"
-          : "LEVEL 2  /  POLARITY CHALLENGE",
-      panelX + 18,
-      panelY + 22,
-    );
+    context.fillText(caliperTitle, panelX + 18, panelY + 22);
     context.textAlign = "right";
     context.fillStyle = "#c3d4d6";
     context.font = `${fontSize(compactLayout ? 10 : 12)}px 'Segoe UI', Tahoma, sans-serif`;
-    context.fillText(
-      currentLevel === 1
-        ? part
-          ? compactLayout
-            ? `PART ${currentPartIndex + 1}/${trainingParts.length}`
-            : `PART ${currentPartIndex + 1} OF ${trainingParts.length}`
-          : "TRAINING COMPLETE"
-        : objective
-          ? compactLayout
-            ? `PAIR ${level2ObjectiveIndex + 1}/${polarityObjectives.length}`
-            : `OBJECTIVE ${level2ObjectiveIndex + 1} OF ${polarityObjectives.length}`
-          : "BRIDGES COMPLETE",
-      panelX + panelWidth - 18,
-      panelY + 22,
-    );
+    context.fillText(objectiveLabel, panelX + panelWidth - 18, panelY + 22);
 
     if (!part) {
       context.textAlign = "center";
@@ -1584,9 +1741,11 @@
       context.fillText(
         currentLevel === 1
           ? "All training parts measured"
-          : objective
-            ? "PAIR READY"
-            : "All polarity bridges are stable",
+          : currentLevel === 2
+            ? objective
+              ? "PAIR READY"
+              : "All polarity bridges are stable"
+            : "All fog prisms measured",
         CALIPER_CENTER_X,
         panelY + 112,
       );
@@ -1599,14 +1758,18 @@
       context.textAlign = "center";
       context.font = `${fontSize(9.5)}px 'Segoe UI', Tahoma, sans-serif`;
       context.fillText(
-        `TGT ${part.widthMm.toFixed(1)}  |  JAW ${jawOpeningMm.toFixed(1)} mm`,
+        `TGT ${part.widthMm.toFixed(1)}${currentLevel === 3 ? ` ±${part.toleranceMm.toFixed(1)}` : ""}  |  JAW ${jawOpeningMm.toFixed(1)} mm`,
         CALIPER_CENTER_X,
         panelY + 55,
       );
     } else {
       context.textAlign = "left";
       context.font = `${fontSize(12)}px 'Segoe UI', Tahoma, sans-serif`;
-      context.fillText(`TARGET  ${part.widthMm.toFixed(1)} mm`, panelX + 20, panelY + 48);
+      context.fillText(
+        `TARGET  ${part.widthMm.toFixed(1)} mm${currentLevel === 3 ? ` · ±${part.toleranceMm.toFixed(1)} mm` : ""}`,
+        panelX + 20,
+        panelY + 48,
+      );
       context.textAlign = "right";
       context.fillText(
         `JAW OPENING  ${jawOpeningMm.toFixed(1)} mm`,
@@ -1968,11 +2131,15 @@
     );
   }
 
+  function getActiveFogLayers() {
+    return currentLevel === 3 ? level3SeaFogLayers : seaFogLayers;
+  }
+
   function getSeaFogIntensity(time) {
     const elapsed = Math.max(0, time - fogStartTime);
     let clearVisibility = 1;
 
-    for (const layer of seaFogLayers) {
+    for (const layer of getActiveFogLayers()) {
       const left = getFogLayerLeft(layer, elapsed);
       const localX = CALIPER_CENTER_X - left;
       if (localX < 0 || localX > layer.width) {
@@ -2079,7 +2246,7 @@
   }
 
   function drawSeaFog(time) {
-    for (const layer of seaFogLayers) {
+    for (const layer of getActiveFogLayers()) {
       drawSeaFogLayer(layer, time);
     }
   }
@@ -2582,6 +2749,76 @@
     }
   }
 
+  function showLevelThreeIntro() {
+    if (gameState !== GAME_STATE.LEVEL_COMPLETE || currentLevel !== 2) {
+      return;
+    }
+
+    completionScreen.hidden = true;
+    levelIntroScreen.hidden = false;
+    beginLevelThreeButton.focus();
+  }
+
+  function startLevelThree() {
+    if (gameState !== GAME_STATE.LEVEL_COMPLETE || currentLevel !== 2) {
+      return;
+    }
+
+    currentLevel = 3;
+    gameState = GAME_STATE.PLAYING;
+    clearMovementInputs();
+    currentPartIndex = 0;
+    completedLevel3Objectives.clear();
+    partTransitioning = true;
+    partArrivalProgress = 0;
+    jawOpeningMm = level3Objectives[0].widthMm + 1.5;
+    renderedJawOpeningMm = jawOpeningMm;
+    fogStartTime = animationTime;
+    lastFogMode = false;
+    lastFogPercentBucket = -1;
+    fogIndicator.hidden = false;
+    fogIndicator.classList.remove("is-foggy");
+    fogStatus.textContent = "Visibility clear";
+    fogIntensityValue.textContent = "0%";
+    fogMeter.setAttribute("aria-valuenow", "0");
+    fogMeter.setAttribute("aria-valuetext", "0% fog intensity");
+    fogMeterFill.style.width = "0%";
+    levelValue.textContent = `Level ${currentLevel} / 5`;
+    missionName.textContent = "Sea Fog Mission";
+    canvas.setAttribute(
+      "aria-label",
+      "Animated coastal lighthouse with Level 3 sea fog, prisms, and explorer",
+    );
+    trainingPanel.setAttribute("aria-label", "Level 3 Sea Fog Mission");
+    trainingEyebrow.textContent = "Level 3 Objective";
+    trainingTitle.textContent = "Sea Fog Mission";
+    trainingObjective.textContent =
+      "Measure each prism within its stated tolerance. Fog changes visibility only; targets remain exact.";
+    partIdentityLabel.textContent = "Incoming sea-fog prism";
+    polarityPanel.hidden = true;
+    completionScreen.hidden = true;
+    levelIntroScreen.hidden = true;
+    trainingPanel.hidden = false;
+    trainingPanel.classList.remove("is-paused");
+    measurementResult.hidden = true;
+    measurementResult.classList.remove("feedback-success", "feedback-error");
+    trainingFeedback.classList.remove("feedback-success", "feedback-error");
+    trainingFeedback.textContent =
+      "Watch the visibility meter, then measure the incoming prism to its exact tolerance.";
+    remainingSeconds = 120;
+    renderTimer();
+    updateLevelProgress(0);
+    pauseButton.hidden = false;
+    pauseButton.textContent = "Pause";
+    touchControls.hidden = false;
+    renderTrainingReadouts();
+    setCaliperControlsEnabled(true);
+    setGameStatus("Sea Fog Mission: visibility is reduced, measurements remain exact.");
+    jawDecreaseButton.focus();
+    startCountdown();
+    activateAudio(playPartArrivalSound);
+  }
+
   function startLevelTwo() {
     if (gameState !== GAME_STATE.LEVEL_COMPLETE || currentLevel !== 1) {
       return;
@@ -2600,6 +2837,7 @@
     fogStartTime = animationTime;
     lastFogMode = false;
     lastFogPercentBucket = -1;
+    fogIndicator.hidden = false;
     fogIndicator.classList.remove("is-foggy");
     fogStatus.textContent = "Visibility clear";
     levelValue.textContent = `Level ${currentLevel} / 5`;
@@ -2621,6 +2859,7 @@
     bridgeVisual.hidden = true;
     bridgeVisual.classList.remove("is-locking", "is-stable");
     completionScreen.hidden = true;
+    levelIntroScreen.hidden = true;
     trainingPanel.hidden = false;
     trainingPanel.classList.remove("is-paused");
     measurementResult.hidden = true;
@@ -2653,6 +2892,8 @@
     renderedJawOpeningMm = jawOpeningMm;
     partArrivalProgress = 0;
     updateLevelProgress(0);
+    fogIndicator.hidden = true;
+    fogIndicator.classList.remove("is-foggy");
     renderTrainingReadouts();
     setCaliperControlsEnabled(true);
     measurementResult.hidden = true;
@@ -2662,6 +2903,8 @@
     trainingPanel.classList.remove("is-paused");
     trainingFeedback.textContent = "Adjust the jaws to the part width, then submit your measurement.";
     trainingPanel.hidden = false;
+    polarityPanel.hidden = true;
+    levelIntroScreen.hidden = true;
     startButton.hidden = true;
     startScreen.hidden = true;
     pauseButton.hidden = false;
@@ -2746,6 +2989,7 @@
   });
   pairBlocksButton.addEventListener("click", pairSelectedPolarityBlocks);
   bridgeVisual.addEventListener("animationend", finishPolarityBridge);
+  beginLevelThreeButton.addEventListener("click", startLevelThree);
   continueButton.addEventListener("click", () => {
     if (gameState !== GAME_STATE.LEVEL_COMPLETE) {
       return;
@@ -2756,7 +3000,12 @@
       return;
     }
 
-    continueMessage.textContent = "Level 3 will be available in a future phase.";
+    if (currentLevel === 2) {
+      showLevelThreeIntro();
+      return;
+    }
+
+    continueMessage.textContent = "Level 4 will be available in a future phase.";
     continueButton.disabled = true;
   });
 

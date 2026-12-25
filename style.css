@@ -318,6 +318,10 @@ h1 {
     background-color 180ms ease;
 }
 
+.fog-indicator[hidden] {
+  display: none;
+}
+
 .fog-indicator-copy {
   min-width: 0;
   display: flex;
@@ -932,6 +936,27 @@ h1 {
     0 28px 90px rgb(0 0 0 / 54%),
     inset 0 1px rgb(255 255 255 / 8%);
   text-align: center;
+}
+
+.level-intro-card {
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+
+.mission-objectives {
+  max-width: 400px;
+  margin: 0 auto 20px;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 8px;
+  color: #d2dfdc;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.mission-objectives li::marker {
+  color: var(--gold);
 }
 
 .completion-eyebrow {

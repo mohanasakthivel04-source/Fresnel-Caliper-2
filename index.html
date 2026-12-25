@@ -121,27 +121,27 @@
           <span id="partIdentityLabel">Incoming beacon prism</span>
           <strong id="partShapeLabel">Fluted glass cylinder</strong>
         </div>
+        <div id="fogIndicator" class="fog-indicator" hidden>
+          <div class="fog-indicator-copy">
+            <span class="fog-indicator-label">Sea-fog visibility</span>
+            <strong id="fogStatus" role="status" aria-live="polite">Visibility clear</strong>
+          </div>
+          <strong id="fogIntensityValue" class="fog-intensity-value">0%</strong>
+          <div
+            id="fogMeter"
+            class="fog-meter"
+            role="meter"
+            aria-label="Sea-fog intensity"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+            aria-valuetext="0% fog intensity"
+          >
+            <span id="fogMeterFill" class="fog-meter-fill"></span>
+          </div>
+        </div>
         <section id="polarityPanel" class="polarity-panel" aria-label="Polarity block pairing" hidden>
           <p id="polarityDifficulty" class="polarity-difficulty"></p>
-          <div id="fogIndicator" class="fog-indicator">
-            <div class="fog-indicator-copy">
-              <span class="fog-indicator-label">Sea-fog visibility</span>
-              <strong id="fogStatus" role="status" aria-live="polite">Visibility clear</strong>
-            </div>
-            <strong id="fogIntensityValue" class="fog-intensity-value">0%</strong>
-            <div
-              id="fogMeter"
-              class="fog-meter"
-              role="meter"
-              aria-label="Sea-fog intensity"
-              aria-valuemin="0"
-              aria-valuemax="100"
-              aria-valuenow="0"
-              aria-valuetext="0% fog intensity"
-            >
-              <span id="fogMeterFill" class="fog-meter-fill"></span>
-            </div>
-          </div>
           <p class="polarity-instructions">
             Select two blocks, measure each with the caliper, then join opposite polarities.
           </p>
@@ -286,6 +286,33 @@
         <span>Keep the light</span>
       </footer>
     </main>
+
+    <section
+      id="levelIntroScreen"
+      class="completion-screen"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="levelIntroTitle"
+      aria-describedby="levelIntroCopy"
+      hidden
+    >
+      <div class="completion-card level-intro-card">
+        <p class="completion-eyebrow">Level 3 · Sea Fog Mission</p>
+        <h2 id="levelIntroTitle">Sea Fog Mission</h2>
+        <p id="levelIntroCopy" class="completion-copy">
+          Guide three beacon prisms through shifting sea fog. Visibility changes gradually,
+          but the target widths and tolerances stay exact.
+        </p>
+        <ul class="mission-objectives">
+          <li>Measure three incoming prisms with the beacon caliper.</li>
+          <li>Meet each objective's individual tolerance.</li>
+          <li>Use the visibility meter; fog never changes the measurement.</li>
+        </ul>
+        <button id="beginLevelThreeButton" class="game-button continue-button" type="button">
+          Begin Level 3
+        </button>
+      </div>
+    </section>
 
     <section
       id="completionScreen"
