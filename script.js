@@ -522,6 +522,28 @@
   beaconGlow.addColorStop(0.18, "rgb(255 206 103 / 42%)");
   beaconGlow.addColorStop(1, "rgb(255 206 103 / 0%)");
 
+  const caliperRailGradient = context.createLinearGradient(
+    0,
+    CALIPER_SCALE_Y - 4,
+    0,
+    CALIPER_SCALE_Y + 7,
+  );
+  caliperRailGradient.addColorStop(0, "#657982");
+  caliperRailGradient.addColorStop(0.22, "#e6ece1");
+  caliperRailGradient.addColorStop(0.48, "#84979a");
+  caliperRailGradient.addColorStop(0.72, "#d9e0d7");
+  caliperRailGradient.addColorStop(1, "#53666f");
+
+  const vernierScaleGradient = context.createLinearGradient(
+    0,
+    CALIPER_SCALE_Y + 22,
+    0,
+    CALIPER_SCALE_Y + 31,
+  );
+  vernierScaleGradient.addColorStop(0, "#dce5dd");
+  vernierScaleGradient.addColorStop(0.5, "#71878e");
+  vernierScaleGradient.addColorStop(1, "#d2ded8");
+
   function createStars() {
     let seed = 827;
     const random = () => {
@@ -2589,18 +2611,7 @@
     }
 
     const scaleWidth = CALIPER_MAX_WIDTH_MM * CALIPER_PIXELS_PER_MM;
-    const railGradient = context.createLinearGradient(
-      0,
-      CALIPER_SCALE_Y - 4,
-      0,
-      CALIPER_SCALE_Y + 7,
-    );
-    railGradient.addColorStop(0, "#657982");
-    railGradient.addColorStop(0.22, "#e6ece1");
-    railGradient.addColorStop(0.48, "#84979a");
-    railGradient.addColorStop(0.72, "#d9e0d7");
-    railGradient.addColorStop(1, "#53666f");
-    context.fillStyle = railGradient;
+    context.fillStyle = caliperRailGradient;
     context.fillRect(CALIPER_SCALE_START_X, CALIPER_SCALE_Y - 4, scaleWidth, 11);
     context.strokeStyle = "#344b58";
     context.lineWidth = 1;
@@ -2642,16 +2653,7 @@
     }
 
     const vernierWidth = rightJawX - leftJawX;
-    const vernierGradient = context.createLinearGradient(
-      0,
-      CALIPER_SCALE_Y + 22,
-      0,
-      CALIPER_SCALE_Y + 31,
-    );
-    vernierGradient.addColorStop(0, "#dce5dd");
-    vernierGradient.addColorStop(0.5, "#71878e");
-    vernierGradient.addColorStop(1, "#d2ded8");
-    context.fillStyle = vernierGradient;
+    context.fillStyle = vernierScaleGradient;
     context.fillRect(leftJawX, CALIPER_SCALE_Y + 22, vernierWidth, 8);
     context.strokeStyle = "#c6d4ce";
     context.lineWidth = 1;
