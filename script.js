@@ -64,6 +64,75 @@
   let loadingTimer;
   let countdownTimer = null;
 
+  const CANVAS_WIDTH = canvas.width;
+  const CANVAS_HEIGHT = canvas.height;
+  const HORIZON_Y = CANVAS_HEIGHT * 0.64;
+  const LIGHTHOUSE_X = CANVAS_WIDTH * 0.77;
+  const LANTERN_Y = CANVAS_HEIGHT * 0.235;
+  const BEAM_LENGTH = CANVAS_WIDTH * 0.78;
+
+  const skyGradient = context.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
+  skyGradient.addColorStop(0, "#061327");
+  skyGradient.addColorStop(0.55, "#102b49");
+  skyGradient.addColorStop(1, "#31536b");
+
+  const oceanGradient = context.createLinearGradient(0, HORIZON_Y, 0, CANVAS_HEIGHT);
+  oceanGradient.addColorStop(0, "#14506b");
+  oceanGradient.addColorStop(0.52, "#0a344f");
+  oceanGradient.addColorStop(1, "#061d33");
+
+  const moon = {
+    x: CANVAS_WIDTH * 0.18,
+    y: CANVAS_HEIGHT * 0.2,
+    radius: 25,
+  };
+  const moonGlow = context.createRadialGradient(
+    moon.x,
+    moon.y,
+    moon.radius * 0.4,
+    moon.x,
+    moon.y,
+    105,
+  );
+  moonGlow.addColorStop(0, "rgb(225 235 237 / 22%)");
+  moonGlow.addColorStop(1, "rgb(225 235 237 / 0%)");
+
+  const beaconGlow = context.createRadialGradient(
+    LIGHTHOUSE_X,
+    LANTERN_Y,
+    2,
+    LIGHTHOUSE_X,
+    LANTERN_Y,
+    55,
+  );
+  beaconGlow.addColorStop(0, "rgb(255 225 153 / 92%)");
+  beaconGlow.addColorStop(0.18, "rgb(255 206 103 / 42%)");
+  beaconGlow.addColorStop(1, "rgb(255 206 103 / 0%)");
+
+  function createStars() {
+    let seed = 827;
+    const random = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
+    return Array.from({ length: 95 }, () => ({
+      x: random() * CANVAS_WIDTH,
+      y: random() * (HORIZON_Y - 28),
+      radius: 0.6 + random() * 1.25,
+      phase: random() * Math.PI * 2,
+      speed: 0.6 + random() * 1.8,
+    }));
+  }
+
+  const stars = createStars();
+  const clouds = [
+    { startX: -110, y: 72, scale: 0.72, speed: 8, opacity: 0.13 },
+    { startX: 250, y: 116, scale: 0.95, speed: 5, opacity: 0.1 },
+    { startX: 620, y: 82, scale: 0.62, speed: 7, opacity: 0.12 },
+    { startX: 910, y: 150, scale: 0.78, speed: 4, opacity: 0.09 },
+  ];
+
   function renderTimer() {
     const minutes = Math.floor(remainingSeconds / 60);
     const seconds = remainingSeconds % 60;
@@ -130,32 +199,21 @@
         gameState = GAME_STATE.FINISHED;
         pauseButton.hidden = true;
         setGameStatus("Time is up!");
-        drawScene();
       }
     }, 1000);
   }
 
-  function drawScene() {
-    const { width, height } = canvas;
-    context.clearRect(0, 0, width, height);
-
-    const sky = context.createLinearGradient(0, 0, 0, height);
-    sky.addColorStop(0, "#123b54");
-    sky.addColorStop(0.66, "#0b2d45");
-    sky.addColorStop(1, "#092238");
-    context.fillStyle = sky;
-    context.fillRect(0, 0, width, height);
-
-    context.fillStyle = "#173f50";
-    context.beginPath();
-    context.moveTo(0, height * 0.73);
-    context.quadraticCurveTo(width * 0.25, height * 0.66, width * 0.5, height * 0.74);
-    context.quadraticCurveTo(width * 0.76, height * 0.82, width, height * 0.71);
-    context.lineTo(width, height);
-    context.lineTo(0, height);
-    context.closePath();
-    context.fill();
-
+  function drawScene(time) {
+    context.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    drawSky();
+    drawStars(time);
+    drawMoon();
+    drawClouds(time);
+    drawDistantCoast();
+    drawOcean(time);
+    const beamAngle = drawBeaconBeam(time);
+    drawLightReflection(time, beamAngle);
+    drawRockyCoast();
     drawLighthouse();
 
     if (gameState === GAME_STATE.PLAYING) {
@@ -167,52 +225,325 @@
     }
   }
 
-  function drawLighthouse() {
-    const towerX = canvas.width * 0.78;
-    const lampY = canvas.height * 0.36;
+  function drawSky() {
+    context.fillStyle = skyGradient;
+    context.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+  }
 
-    context.fillStyle = "rgb(237 199 119 / 12%)";
+  function drawStars(time) {
+    for (const star of stars) {
+      const twinkle = 0.38 + (Math.sin(time * star.speed + star.phase) + 1) * 0.3;
+      context.globalAlpha = twinkle;
+      context.fillStyle = "#e5eff0";
+      context.fillRect(star.x, star.y, star.radius, star.radius);
+
+      if (star.radius > 1.45) {
+        context.fillRect(star.x - 2, star.y + star.radius / 2, 4, 0.6);
+        context.fillRect(star.x + star.radius / 2, star.y - 2, 0.6, 4);
+      }
+    }
+
+    context.globalAlpha = 1;
+  }
+
+  function drawMoon() {
+    context.fillStyle = moonGlow;
+    context.fillRect(moon.x - 110, moon.y - 110, 220, 220);
+
     context.beginPath();
-    context.moveTo(towerX, lampY);
-    context.lineTo(canvas.width * 0.36, canvas.height * 0.2);
-    context.lineTo(canvas.width * 0.55, canvas.height * 0.5);
-    context.closePath();
+    context.arc(moon.x, moon.y, moon.radius, 0, Math.PI * 2);
+    context.fillStyle = "#e4e9dc";
     context.fill();
 
-    context.fillStyle = "#f0e7d2";
     context.beginPath();
-    context.moveTo(towerX - 30, canvas.height * 0.72);
-    context.lineTo(towerX - 19, canvas.height * 0.4);
-    context.lineTo(towerX + 19, canvas.height * 0.4);
-    context.lineTo(towerX + 30, canvas.height * 0.72);
-    context.closePath();
+    context.arc(moon.x - 9, moon.y - 5, moon.radius - 2, 0, Math.PI * 2);
+    context.fillStyle = "#c7d5dc";
     context.fill();
 
-    context.fillStyle = "#b76555";
-    context.fillRect(towerX - 25, canvas.height * 0.53, 50, 12);
-    context.fillRect(towerX - 28, canvas.height * 0.65, 56, 12);
-    context.fillStyle = "#102b3d";
-    context.fillRect(towerX - 5, canvas.height * 0.59, 10, 21);
-
-    context.fillStyle = "#edc777";
-    context.fillRect(towerX - 23, canvas.height * 0.34, 46, 8);
-    context.fillStyle = "#f5e3ad";
-    context.fillRect(towerX - 15, canvas.height * 0.29, 30, 14);
-    context.fillStyle = "#b76555";
     context.beginPath();
-    context.moveTo(towerX - 22, canvas.height * 0.29);
-    context.lineTo(towerX, canvas.height * 0.24);
-    context.lineTo(towerX + 22, canvas.height * 0.29);
-    context.closePath();
+    context.arc(moon.x - 14, moon.y - 5, moon.radius - 2, 0, Math.PI * 2);
+    context.fillStyle = "#e4e9dc";
     context.fill();
   }
 
+  function drawClouds(time) {
+    for (const cloud of clouds) {
+      const x = ((cloud.startX + time * cloud.speed + 150) % (CANVAS_WIDTH + 300)) - 150;
+      const scale = cloud.scale;
+
+      context.beginPath();
+      context.ellipse(x, cloud.y, 43 * scale, 12 * scale, 0, 0, Math.PI * 2);
+      context.ellipse(x - 20 * scale, cloud.y + 1 * scale, 22 * scale, 10 * scale, 0, 0, Math.PI * 2);
+      context.ellipse(x + 17 * scale, cloud.y - 4 * scale, 25 * scale, 14 * scale, 0, 0, Math.PI * 2);
+      context.ellipse(x + 39 * scale, cloud.y + 2 * scale, 19 * scale, 9 * scale, 0, 0, Math.PI * 2);
+      context.fillStyle = `rgba(116, 151, 177, ${cloud.opacity})`;
+      context.fill();
+    }
+  }
+
+  function drawDistantCoast() {
+    context.beginPath();
+    context.moveTo(0, HORIZON_Y + 12);
+    context.lineTo(0, CANVAS_HEIGHT * 0.49);
+    context.lineTo(CANVAS_WIDTH * 0.08, CANVAS_HEIGHT * 0.43);
+    context.lineTo(CANVAS_WIDTH * 0.18, CANVAS_HEIGHT * 0.51);
+    context.lineTo(CANVAS_WIDTH * 0.29, CANVAS_HEIGHT * 0.39);
+    context.lineTo(CANVAS_WIDTH * 0.4, CANVAS_HEIGHT * 0.52);
+    context.lineTo(CANVAS_WIDTH * 0.51, CANVAS_HEIGHT * 0.46);
+    context.lineTo(CANVAS_WIDTH * 0.63, CANVAS_HEIGHT * 0.56);
+    context.lineTo(CANVAS_WIDTH * 0.75, CANVAS_HEIGHT * 0.48);
+    context.lineTo(CANVAS_WIDTH * 0.86, CANVAS_HEIGHT * 0.54);
+    context.lineTo(CANVAS_WIDTH, CANVAS_HEIGHT * 0.44);
+    context.lineTo(CANVAS_WIDTH, HORIZON_Y + 12);
+    context.closePath();
+    context.fillStyle = "#142943";
+    context.fill();
+
+    context.beginPath();
+    context.moveTo(0, HORIZON_Y + 18);
+    context.lineTo(0, CANVAS_HEIGHT * 0.57);
+    context.quadraticCurveTo(CANVAS_WIDTH * 0.15, CANVAS_HEIGHT * 0.51, CANVAS_WIDTH * 0.28, CANVAS_HEIGHT * 0.59);
+    context.quadraticCurveTo(CANVAS_WIDTH * 0.42, CANVAS_HEIGHT * 0.54, CANVAS_WIDTH * 0.55, CANVAS_HEIGHT * 0.6);
+    context.quadraticCurveTo(CANVAS_WIDTH * 0.7, CANVAS_HEIGHT * 0.53, CANVAS_WIDTH, CANVAS_HEIGHT * 0.59);
+    context.lineTo(CANVAS_WIDTH, HORIZON_Y + 18);
+    context.closePath();
+    context.fillStyle = "#19344b";
+    context.fill();
+  }
+
+  function drawOcean(time) {
+    context.fillStyle = oceanGradient;
+    context.fillRect(0, HORIZON_Y, CANVAS_WIDTH, CANVAS_HEIGHT - HORIZON_Y);
+
+    drawWaveSurface(time, HORIZON_Y + 19, 5, 0.017, 0.8, "#16465e");
+    drawWaveSurface(time, CANVAS_HEIGHT * 0.76, 7, 0.021, -0.65, "#103a53");
+    drawWaveSurface(time, CANVAS_HEIGHT * 0.86, 6, 0.024, 0.95, "#0a2b43");
+
+    drawWaveLine(time, HORIZON_Y + 22, 4, 0.021, 1.1, "rgb(153 203 207 / 30%)");
+    drawWaveLine(time, CANVAS_HEIGHT * 0.72, 6, 0.018, -0.75, "rgb(111 177 190 / 26%)");
+    drawWaveLine(time, CANVAS_HEIGHT * 0.81, 5, 0.025, 0.9, "rgb(117 182 188 / 20%)");
+    drawWaveLine(time, CANVAS_HEIGHT * 0.92, 4, 0.03, -1.05, "rgb(112 169 182 / 18%)");
+  }
+
+  function drawWaveSurface(time, baseY, amplitude, frequency, speed, color) {
+    context.beginPath();
+    context.moveTo(0, CANVAS_HEIGHT);
+
+    for (let x = 0; x <= CANVAS_WIDTH; x += 12) {
+      const y = baseY + Math.sin(x * frequency + time * speed) * amplitude;
+      context.lineTo(x, y);
+    }
+
+    context.lineTo(CANVAS_WIDTH, CANVAS_HEIGHT);
+    context.closePath();
+    context.fillStyle = color;
+    context.fill();
+  }
+
+  function drawWaveLine(time, baseY, amplitude, frequency, speed, color) {
+    context.beginPath();
+
+    for (let x = 0; x <= CANVAS_WIDTH; x += 12) {
+      const y = baseY + Math.sin(x * frequency + time * speed) * amplitude;
+      if (x === 0) {
+        context.moveTo(x, y);
+      } else {
+        context.lineTo(x, y);
+      }
+    }
+
+    context.strokeStyle = color;
+    context.lineWidth = 1;
+    context.stroke();
+  }
+
+  function drawBeaconBeam(time) {
+    const angle = Math.PI - Math.sin(time * 0.24) * 0.9;
+
+    context.save();
+    context.globalCompositeOperation = "screen";
+    context.translate(LIGHTHOUSE_X, LANTERN_Y);
+    context.rotate(angle);
+
+    const beamGradient = context.createLinearGradient(0, 0, BEAM_LENGTH, 0);
+    beamGradient.addColorStop(0, "rgb(255 224 143 / 38%)");
+    beamGradient.addColorStop(0.16, "rgb(255 218 132 / 20%)");
+    beamGradient.addColorStop(0.72, "rgb(255 218 132 / 5%)");
+    beamGradient.addColorStop(1, "rgb(255 218 132 / 0%)");
+
+    context.beginPath();
+    context.moveTo(0, 0);
+    context.arc(0, 0, BEAM_LENGTH, -0.095, 0.095);
+    context.closePath();
+    context.fillStyle = beamGradient;
+    context.fill();
+    context.restore();
+
+    return angle;
+  }
+
+  function drawLightReflection(time, beamAngle) {
+    const downwardAngle = Math.sin(beamAngle);
+    if (downwardAngle <= 0.12) {
+      return;
+    }
+
+    const distance = (HORIZON_Y - LANTERN_Y) / downwardAngle;
+    const reflectionX = LIGHTHOUSE_X + Math.cos(beamAngle) * distance;
+    if (reflectionX < -40 || reflectionX > CANVAS_WIDTH + 40) {
+      return;
+    }
+
+    const reflection = context.createLinearGradient(
+      reflectionX - 38,
+      0,
+      reflectionX + 38,
+      0,
+    );
+    reflection.addColorStop(0, "rgb(255 206 103 / 0%)");
+    reflection.addColorStop(0.5, "rgb(255 210 119 / 18%)");
+    reflection.addColorStop(1, "rgb(255 206 103 / 0%)");
+    context.fillStyle = reflection;
+    context.fillRect(reflectionX - 38, HORIZON_Y, 76, CANVAS_HEIGHT - HORIZON_Y);
+
+    for (let index = 0; index < 15; index += 1) {
+      const y = HORIZON_Y + 18 + index * 10;
+      const shimmer = Math.sin(time * 3.2 + index * 1.7);
+      const width = 7 + (shimmer + 1) * 8;
+      const drift = Math.sin(time * 1.8 + index) * (5 + index);
+      context.fillStyle = `rgba(255, 219, 143, ${0.07 + (shimmer + 1) * 0.035})`;
+      context.fillRect(reflectionX + drift - width / 2, y, width, 1.5);
+    }
+  }
+
+  function drawRockyCoast() {
+    context.beginPath();
+    context.moveTo(CANVAS_WIDTH * 0.55, CANVAS_HEIGHT * 0.82);
+    context.lineTo(CANVAS_WIDTH * 0.6, CANVAS_HEIGHT * 0.77);
+    context.lineTo(CANVAS_WIDTH * 0.65, CANVAS_HEIGHT * 0.75);
+    context.lineTo(CANVAS_WIDTH * 0.7, CANVAS_HEIGHT * 0.78);
+    context.lineTo(CANVAS_WIDTH * 0.75, CANVAS_HEIGHT * 0.74);
+    context.lineTo(CANVAS_WIDTH * 0.81, CANVAS_HEIGHT * 0.78);
+    context.lineTo(CANVAS_WIDTH * 0.87, CANVAS_HEIGHT * 0.75);
+    context.lineTo(CANVAS_WIDTH * 0.93, CANVAS_HEIGHT * 0.79);
+    context.lineTo(CANVAS_WIDTH, CANVAS_HEIGHT * 0.73);
+    context.lineTo(CANVAS_WIDTH, CANVAS_HEIGHT);
+    context.lineTo(CANVAS_WIDTH * 0.55, CANVAS_HEIGHT);
+    context.closePath();
+    context.fillStyle = "#10283a";
+    context.fill();
+
+    context.beginPath();
+    context.moveTo(CANVAS_WIDTH * 0.57, CANVAS_HEIGHT * 0.84);
+    context.quadraticCurveTo(CANVAS_WIDTH * 0.72, CANVAS_HEIGHT * 0.8, CANVAS_WIDTH * 0.85, CANVAS_HEIGHT * 0.83);
+    context.quadraticCurveTo(CANVAS_WIDTH * 0.93, CANVAS_HEIGHT * 0.81, CANVAS_WIDTH, CANVAS_HEIGHT * 0.84);
+    context.strokeStyle = "rgb(91 126 139 / 34%)";
+    context.lineWidth = 2;
+    context.stroke();
+
+    for (let index = 0; index < 8; index += 1) {
+      const x = CANVAS_WIDTH * 0.61 + index * 45;
+      const y = CANVAS_HEIGHT * (0.84 + (index % 3) * 0.035);
+      context.beginPath();
+      context.ellipse(x, y, 13 + (index % 2) * 5, 6, -0.15, 0, Math.PI * 2);
+      context.fillStyle = index % 2 === 0 ? "#1b3949" : "#163143";
+      context.fill();
+    }
+  }
+
+  function drawLighthouse() {
+    const towerTop = CANVAS_HEIGHT * 0.3;
+    const towerBase = CANVAS_HEIGHT * 0.77;
+
+    context.fillStyle = beaconGlow;
+    context.fillRect(LIGHTHOUSE_X - 58, LANTERN_Y - 58, 116, 116);
+
+    context.beginPath();
+    context.moveTo(LIGHTHOUSE_X - 37, towerBase);
+    context.lineTo(LIGHTHOUSE_X - 19, towerTop);
+    context.lineTo(LIGHTHOUSE_X + 19, towerTop);
+    context.lineTo(LIGHTHOUSE_X + 37, towerBase);
+    context.closePath();
+    context.fillStyle = "#e4dfce";
+    context.fill();
+    context.strokeStyle = "#a7b7b8";
+    context.lineWidth = 1.5;
+    context.stroke();
+
+    drawTowerStripe(towerTop + (towerBase - towerTop) * 0.43, 14, "#a9554e", towerTop, towerBase);
+    drawTowerStripe(towerTop + (towerBase - towerTop) * 0.77, 14, "#a9554e", towerTop, towerBase);
+
+    context.fillStyle = "#1b3446";
+    context.fillRect(LIGHTHOUSE_X - 8, towerBase - 36, 16, 36);
+    context.beginPath();
+    context.arc(LIGHTHOUSE_X, towerBase - 36, 8, Math.PI, 0);
+    context.fill();
+
+    drawLanternRoom();
+  }
+
+  function drawTowerStripe(y, thickness, color, towerTop, towerBase) {
+    const topHalfWidth = 19 + ((y - towerTop) / (towerBase - towerTop)) * 18;
+    const bottomHalfWidth = 19 + ((y + thickness - towerTop) / (towerBase - towerTop)) * 18;
+
+    context.beginPath();
+    context.moveTo(LIGHTHOUSE_X - topHalfWidth, y);
+    context.lineTo(LIGHTHOUSE_X + topHalfWidth, y);
+    context.lineTo(LIGHTHOUSE_X + bottomHalfWidth, y + thickness);
+    context.lineTo(LIGHTHOUSE_X - bottomHalfWidth, y + thickness);
+    context.closePath();
+    context.fillStyle = color;
+    context.fill();
+  }
+
+  function drawLanternRoom() {
+    const galleryY = CANVAS_HEIGHT * 0.295;
+
+    context.fillStyle = "#253b4c";
+    context.fillRect(LIGHTHOUSE_X - 48, galleryY, 96, 7);
+    context.strokeStyle = "#d7d1c1";
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.moveTo(LIGHTHOUSE_X - 39, galleryY);
+    context.lineTo(LIGHTHOUSE_X - 39, galleryY - 13);
+    context.lineTo(LIGHTHOUSE_X + 39, galleryY - 13);
+    context.lineTo(LIGHTHOUSE_X + 39, galleryY);
+    context.stroke();
+
+    context.fillStyle = "#263d4c";
+    context.fillRect(LIGHTHOUSE_X - 29, LANTERN_Y - 16, 58, 34);
+    context.fillStyle = "#ffd77e";
+    context.fillRect(LIGHTHOUSE_X - 22, LANTERN_Y - 10, 44, 23);
+    context.fillStyle = "#344c5c";
+    context.fillRect(LIGHTHOUSE_X - 5, LANTERN_Y - 10, 4, 23);
+    context.fillRect(LIGHTHOUSE_X + 10, LANTERN_Y - 10, 4, 23);
+    context.strokeStyle = "#d8d1bc";
+    context.lineWidth = 2;
+    context.strokeRect(LIGHTHOUSE_X - 29, LANTERN_Y - 16, 58, 34);
+
+    context.beginPath();
+    context.moveTo(LIGHTHOUSE_X - 35, LANTERN_Y - 16);
+    context.lineTo(LIGHTHOUSE_X, LANTERN_Y - 34);
+    context.lineTo(LIGHTHOUSE_X + 35, LANTERN_Y - 16);
+    context.closePath();
+    context.fillStyle = "#9d514a";
+    context.fill();
+
+    context.fillStyle = "#edc777";
+    context.fillRect(LIGHTHOUSE_X - 7, LANTERN_Y - 39, 14, 5);
+    context.fillRect(LIGHTHOUSE_X - 2, LANTERN_Y - 45, 4, 6);
+  }
+
   function drawCanvasMessage(message) {
+    context.save();
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.fillStyle = "#edc777";
     context.font = "600 42px Georgia, 'Times New Roman', serif";
-    context.fillText(message, canvas.width / 2, canvas.height / 2);
+    context.shadowColor = "rgb(3 16 28 / 90%)";
+    context.shadowBlur = 14;
+    context.fillText(message, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2);
+    context.restore();
   }
 
   function updateLoadingProgress() {
@@ -228,7 +559,6 @@
       loadingScreen.hidden = true;
       startButton.hidden = false;
       setGameStatus("Ready to Measure?");
-      drawScene();
     }
   }
 
@@ -243,7 +573,6 @@
     pauseButton.hidden = false;
     pauseButton.textContent = "Pause";
     setGameStatus("Mission in Progress");
-    drawScene();
     startCountdown();
   }
 
@@ -253,7 +582,6 @@
       stopCountdown();
       pauseButton.textContent = "Resume";
       setGameStatus("Mission Paused");
-      drawScene();
       return;
     }
 
@@ -261,9 +589,13 @@
       gameState = GAME_STATE.PLAYING;
       pauseButton.textContent = "Pause";
       setGameStatus("Mission in Progress");
-      drawScene();
       startCountdown();
     }
+  }
+
+  function animate(timestamp) {
+    drawScene(timestamp / 1000);
+    window.requestAnimationFrame(animate);
   }
 
   startButton.addEventListener("click", startGame);
@@ -276,6 +608,6 @@
   updateLevelProgress(levelProgressPercent);
   setGameStatus("Welcome, Lighthouse Explorer!");
 
-  drawScene();
+  window.requestAnimationFrame(animate);
   loadingTimer = window.setInterval(updateLoadingProgress, 60);
 })();
