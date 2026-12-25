@@ -298,6 +298,11 @@
       ],
     },
   ];
+  const LEVEL_FOUR_ASSEMBLY_TINTS = [
+    { positive: "#3fa99a", negative: "#c67a50" },
+    { positive: "#579bc9", negative: "#c97858" },
+    { positive: "#9a7ac6", negative: "#d2a34f" },
+  ];
   const LEVEL_FOUR_CONNECTIONS_PER_ASSEMBLY = 2;
   const level3SeaFogLayers = [
     {
@@ -362,6 +367,7 @@
   let measuredPolarityBlockIds = new Set();
   let activePolarityBlockId = null;
   let polarityBridgeAnimating = false;
+  let rejectedPolarityPairKey = null;
   let jawOpeningMm = trainingParts[0].widthMm + 1.5;
   let renderedJawOpeningMm = jawOpeningMm;
   let partArrivalProgress = 1;
@@ -834,6 +840,7 @@
         `${isConnected ? " is-connected" : ""}`;
       button.dataset.blockId = block.id;
       button.dataset.polarity = block.polarity;
+      button.dataset.shape = block.shape;
       button.setAttribute("aria-pressed", String(isSelected));
       button.setAttribute(
         "aria-label",
@@ -927,6 +934,14 @@
     const block = getPolarityBlock(blockId);
     if (!block) {
       return;
+    }
+
+    rejectedPolarityPairKey = null;
+    polarityPanel.classList.remove("is-rejecting");
+    for (const trayBlock of polarityTray.querySelectorAll(
+      ".polarity-block-button",
+    )) {
+      trayBlock.classList.remove("is-rejected");
     }
 
     const selectedIndex = selectedPolarityBlockIds.indexOf(blockId);
@@ -1122,6 +1137,12 @@
     partTransitioning = false;
     partArrivalProgress = 1;
     const objectiveNumber = getCurrentPolarityObjectiveIndex() + 1;
+    if (currentLevel === 4) {
+      polarityPanel.dataset.assembly = String(objectiveNumber);
+    } else {
+      delete polarityPanel.dataset.assembly;
+    }
+    rejectedPolarityPairKey = null;
     polarityDifficulty.textContent = currentLevel === 4
       ? `Assembly ${objectiveNumber} · ${objective.title} — ${objective.difficulty}`
       : `Objective ${objectiveNumber} · ${objective.title} — ${objective.difficulty}`;
@@ -1186,6 +1207,7 @@
     const record = document.createElement("span");
     record.className = "bridge-record";
     record.setAttribute("role", "listitem");
+    record.dataset.assembly = String(level4AssemblyIndex + 1);
     record.textContent =
       `Assembly ${level4AssemblyIndex + 1} · Link ${connectionNumber}: + ↔ −`;
     record.setAttribute(
@@ -1262,6 +1284,7 @@
     completionEyebrow.textContent = eyebrow;
     completionTitle.textContent = title;
     completionCopy.textContent = copy;
+    completionScreen.classList.toggle("is-prism-bridge", currentLevel === 4);
     finalScoreDisplay.textContent = String(score);
     completionProgress.textContent = `${levelProgressPercent}%`;
     continueMessage.textContent = nextMessage;
@@ -1371,7 +1394,24 @@
 
     const [firstBlock, secondBlock] = blocks;
     if (firstBlock.polarity === secondBlock.polarity) {
+      const rejectionKey = [...selectedPolarityBlockIds].sort().join(":");
+      if (rejectedPolarityPairKey === rejectionKey) {
+        return;
+      }
+
+      rejectedPolarityPairKey = rejectionKey;
       playErrorSound();
+      polarityPanel.classList.remove("is-rejecting");
+      void polarityPanel.offsetWidth;
+      polarityPanel.classList.add("is-rejecting");
+      for (const blockId of selectedPolarityBlockIds) {
+        const rejectedButton = polarityTray.querySelector(
+          `[data-block-id="${blockId}"]`,
+        );
+        if (rejectedButton) {
+          rejectedButton.classList.add("is-rejected");
+        }
+      }
       pairSelectionStatus.textContent =
         "Same-polarity blocks repel. Replace one with the opposite sign.";
       pairSelectionStatus.classList.remove("is-pair-ready");
@@ -1384,6 +1424,13 @@
       return;
     }
 
+    rejectedPolarityPairKey = null;
+    polarityPanel.classList.remove("is-rejecting");
+    for (const button of polarityTray.querySelectorAll(
+      ".polarity-block-button",
+    )) {
+      button.classList.remove("is-rejected");
+    }
     polarityBridgeAnimating = true;
     bridgeLeft.dataset.polarity = firstBlock.polarity;
     bridgeRight.dataset.polarity = secondBlock.polarity;
@@ -1873,6 +1920,9 @@
       drawSeaFog(time);
       drawFogParticles(time, fogIntensity);
       drawFogBeaconScatter(fogIntensity, beamAngle);
+      if (currentLevel === 4) {
+        drawBridgeFogDepth(time, fogIntensity);
+      }
     }
     if (!collectible.collected) {
       drawCollectible();
@@ -1998,9 +2048,11 @@
               : "BRIDGES COMPLETE";
     const partColor =
       part && isPolarityLevel()
-        ? part.polarity === "positive"
-          ? "#398f88"
-          : "#ae684c"
+        ? currentLevel === 4
+          ? LEVEL_FOUR_ASSEMBLY_TINTS[level4AssemblyIndex][part.polarity]
+          : part.polarity === "positive"
+            ? "#398f88"
+            : "#ae684c"
         : part
           ? part.color
           : null;
@@ -2116,14 +2168,22 @@
       context.beginPath();
       context.moveTo(x, CALIPER_SCALE_Y - tickLength - 4);
       context.lineTo(x, CALIPER_SCALE_Y + 7);
-      context.strokeStyle = isFiveMillimeterMark ? "#9a7744" : "#526870";
-      context.lineWidth = isFiveMillimeterMark ? 1.75 : 1;
+      context.strokeStyle = isFiveMillimeterMark
+        ? currentLevel === 4
+          ? "#e8c878"
+          : "#9a7744"
+        : currentLevel === 4
+          ? isWholeMillimeterMark
+            ? "#9bb3b6"
+            : "#627b85"
+          : "#526870";
+      context.lineWidth = isFiveMillimeterMark ? 1.9 : isWholeMillimeterMark ? 1.2 : 1;
       context.stroke();
 
       if (isFiveMillimeterMark) {
         context.textAlign = "center";
         context.textBaseline = "top";
-        context.fillStyle = "#f1d99e";
+        context.fillStyle = currentLevel === 4 ? "#ffe3a2" : "#f1d99e";
         context.font = `${fontSize(compactLayout ? 9 : 11)}px 'Segoe UI', Tahoma, sans-serif`;
         context.fillText(String(halfMillimeter / 2), x, CALIPER_SCALE_Y + 9);
       }
@@ -2203,9 +2263,9 @@
     context.save();
     context.globalCompositeOperation = "screen";
     context.globalAlpha = guideOpacity;
-    context.fillStyle = "#91f0c8";
-    context.strokeStyle = "#c3f6da";
-    context.lineWidth = 1;
+    context.fillStyle = currentLevel === 4 ? "#ffd986" : "#91f0c8";
+    context.strokeStyle = currentLevel === 4 ? "#fff0bd" : "#c3f6da";
+    context.lineWidth = currentLevel === 4 ? 1.4 : 1;
 
     for (let side = -1; side <= 1; side += 2) {
       const targetX = CALIPER_CENTER_X + side * halfWidth;
@@ -2234,13 +2294,22 @@
     partColor,
   ) {
     const bevel = context.createLinearGradient(0, y, 0, y + height);
-    bevel.addColorStop(0, "#e7f3e5");
-    bevel.addColorStop(0.2, partColor);
-    bevel.addColorStop(0.78, partColor);
+    const isLevelFourPrism = currentLevel === 4;
+    const highlightColor =
+      part.polarity === "positive" ? "#dcfff4" : "#fff0d4";
+    const shadeColor =
+      part.polarity === "positive" ? "#20525f" : "#5e3d35";
+    bevel.addColorStop(0, isLevelFourPrism ? highlightColor : "#e7f3e5");
+    bevel.addColorStop(0.18, partColor);
+    bevel.addColorStop(0.4, isLevelFourPrism ? highlightColor : partColor);
+    bevel.addColorStop(0.58, partColor);
+    bevel.addColorStop(0.82, isLevelFourPrism ? shadeColor : partColor);
     bevel.addColorStop(1, "#233e4c");
 
     context.save();
-    context.globalAlpha = 0.55 + partArrivalProgress * 0.45;
+    context.globalAlpha = isLevelFourPrism
+      ? 0.76 + partArrivalProgress * 0.24
+      : 0.55 + partArrivalProgress * 0.45;
     context.beginPath();
     if (part.shape === "cylinder") {
       const radius = height / 2;
@@ -2265,13 +2334,38 @@
     }
     context.closePath();
     context.shadowColor = partColor;
-    context.shadowBlur = partArrivalProgress < 1 ? 10 : 5;
+    context.shadowBlur = isLevelFourPrism
+      ? partArrivalProgress < 1
+        ? 16
+        : 10
+      : partArrivalProgress < 1
+        ? 10
+        : 5;
     context.fillStyle = bevel;
     context.fill();
     context.shadowBlur = 0;
     context.strokeStyle = "#d8ece4";
     context.lineWidth = 1.5;
     context.stroke();
+
+    if (isLevelFourPrism) {
+      context.save();
+      context.globalCompositeOperation = "screen";
+      context.globalAlpha = 0.42;
+      context.beginPath();
+      context.moveTo(x + width * 0.49, y + 2);
+      context.lineTo(x + width * 0.43, y + height - 2);
+      context.strokeStyle = highlightColor;
+      context.lineWidth = Math.max(1, width * 0.022);
+      context.stroke();
+      context.beginPath();
+      context.moveTo(x + width * 0.68, y + 4);
+      context.lineTo(x + width * 0.72, y + height * 0.46);
+      context.strokeStyle = "rgb(255 255 255 / 82%)";
+      context.lineWidth = Math.max(0.8, width * 0.012);
+      context.stroke();
+      context.restore();
+    }
 
     context.beginPath();
     if (part.shape === "cylinder") {
@@ -2314,7 +2408,13 @@
 
   function drawMeasurementIndicator(leftX, rightX, aligned, fontSize, compactLayout) {
     const indicatorY = 253;
-    const color = aligned ? "#91f0c8" : "#7ccbd2";
+    const color = currentLevel === 4
+      ? aligned
+        ? "#ffe2a0"
+        : "#8fe4d0"
+      : aligned
+        ? "#91f0c8"
+        : "#7ccbd2";
     const label = aligned ? "ALIGNED" : `${jawOpeningMm.toFixed(1)} mm`;
     context.save();
     context.strokeStyle = color;
@@ -2355,14 +2455,27 @@
         ? 0.82 + Math.sin(animationTime * 3) * 0.18
         : 1;
     const metalGradient = context.createLinearGradient(x - 7, 0, x + 7, 0);
-    metalGradient.addColorStop(0, "#536872");
-    metalGradient.addColorStop(0.22, "#dce7e2");
-    metalGradient.addColorStop(0.5, "#f3f3e5");
-    metalGradient.addColorStop(0.78, "#93a8a9");
-    metalGradient.addColorStop(1, "#405963");
+    if (currentLevel === 4) {
+      metalGradient.addColorStop(0, "#405a65");
+      metalGradient.addColorStop(0.18, "#b4c8c7");
+      metalGradient.addColorStop(0.42, "#fff4d6");
+      metalGradient.addColorStop(0.56, "#f6f7e9");
+      metalGradient.addColorStop(0.8, "#9db7b5");
+      metalGradient.addColorStop(1, "#344d5a");
+    } else {
+      metalGradient.addColorStop(0, "#536872");
+      metalGradient.addColorStop(0.22, "#dce7e2");
+      metalGradient.addColorStop(0.5, "#f3f3e5");
+      metalGradient.addColorStop(0.78, "#93a8a9");
+      metalGradient.addColorStop(1, "#405963");
+    }
 
     context.save();
-    context.strokeStyle = aligned ? "#fff0b7" : "#3b5967";
+    context.strokeStyle = aligned
+      ? currentLevel === 4
+        ? "#fff2c8"
+        : "#fff0b7"
+      : "#3b5967";
     context.fillStyle = metalGradient;
     context.lineWidth = 1.25;
     context.shadowColor = color;
@@ -2688,6 +2801,44 @@
     context.restore();
   }
 
+  function drawBridgeFogDepth(time, intensity) {
+    if (intensity < 0.035) {
+      return;
+    }
+
+    const breath = 0.9 + Math.sin(time * 0.58) * 0.1;
+    const hazeOpacity = Math.min(0.12, (0.025 + intensity * 0.16) * breath);
+    const haze = context.createRadialGradient(
+      CALIPER_CENTER_X,
+      280,
+      24,
+      CALIPER_CENTER_X,
+      280,
+      310,
+    );
+    haze.addColorStop(0, `rgb(160 224 224 / ${hazeOpacity})`);
+    haze.addColorStop(0.48, `rgb(155 209 221 / ${hazeOpacity * 0.58})`);
+    haze.addColorStop(1, "rgb(155 209 221 / 0%)");
+
+    context.save();
+    context.globalCompositeOperation = "screen";
+    context.fillStyle = haze;
+    context.fillRect(160, 224, 640, 118);
+    context.globalAlpha = Math.min(0.16, intensity * 0.22);
+    context.strokeStyle = "#b7e6e1";
+    context.lineWidth = 1.2;
+    context.beginPath();
+    context.moveTo(196, 288 + Math.sin(time * 0.7) * 5);
+    context.quadraticCurveTo(
+      CALIPER_CENTER_X,
+      274 + Math.cos(time * 0.56) * 7,
+      764,
+      290 + Math.sin(time * 0.64 + 1) * 5,
+    );
+    context.stroke();
+    context.restore();
+  }
+
   function drawFogBeaconScatter(intensity, beamAngle) {
     const downwardAngle = Math.sin(beamAngle);
     if (intensity < 0.04 || downwardAngle <= 0.12) {
@@ -2701,7 +2852,8 @@
       return;
     }
 
-    const radius = 38 + intensity * 44;
+    const bridgeGlow = currentLevel === 4 ? 1.18 : 1;
+    const radius = 38 + intensity * 44 * bridgeGlow;
     const glow = context.createRadialGradient(
       scatterX,
       scatterY,
@@ -2710,8 +2862,14 @@
       scatterY,
       radius,
     );
-    glow.addColorStop(0, `rgb(255 226 166 / ${intensity * 0.22})`);
-    glow.addColorStop(0.38, `rgb(157 225 238 / ${intensity * 0.12})`);
+    glow.addColorStop(
+      0,
+      `rgb(255 226 166 / ${Math.min(0.3, intensity * 0.22 * bridgeGlow)})`,
+    );
+    glow.addColorStop(
+      0.38,
+      `rgb(157 225 238 / ${Math.min(0.2, intensity * 0.12 * bridgeGlow)})`,
+    );
     glow.addColorStop(1, "rgb(157 225 238 / 0%)");
 
     context.save();
@@ -2730,10 +2888,10 @@
     const left = CALIPER_CENTER_X - 245;
     const right = CALIPER_CENTER_X + 245;
     const advancedRefraction = currentLevel === 3 || currentLevel === 4;
-    const lineCount = advancedRefraction ? 4 : 3;
+    const lineCount = currentLevel === 4 ? 5 : advancedRefraction ? 4 : 3;
     const smoothIntensity = intensity * intensity * (3 - 2 * intensity);
     const effectStrength = advancedRefraction
-      ? Math.min(0.24, smoothIntensity * 0.38)
+      ? Math.min(currentLevel === 4 ? 0.28 : 0.24, smoothIntensity * 0.42)
       : Math.min(0.28, intensity * 0.48);
 
     context.save();
@@ -2751,7 +2909,9 @@
             ? "#f4d88f"
             : index === 2
               ? "#e5a9dc"
-              : "#b8c8ff";
+              : index === 3
+                ? "#b8c8ff"
+                : "#95ebd6";
       context.lineWidth =
         index === 1 ? 1.8 : advancedRefraction ? 1 : 1.2;
       context.beginPath();
