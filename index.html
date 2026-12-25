@@ -101,6 +101,31 @@
         </div>
       </section>
 
+      <div
+        id="touchControls"
+        class="touch-controls"
+        role="group"
+        aria-label="Explorer movement controls"
+        hidden
+      >
+        <button
+          class="move-button"
+          type="button"
+          data-direction="left"
+          aria-label="Move explorer left"
+        >
+          <span aria-hidden="true">←</span>
+        </button>
+        <button
+          class="move-button"
+          type="button"
+          data-direction="right"
+          aria-label="Move explorer right"
+        >
+          <span aria-hidden="true">→</span>
+        </button>
+      </div>
+
       <section class="game-status-bar" aria-label="Game status and controls">
         <p id="gameStatus" class="game-status" aria-live="polite">
           Welcome, Lighthouse Explorer!

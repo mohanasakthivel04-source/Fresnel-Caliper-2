@@ -5,6 +5,8 @@
   const startButton = document.getElementById("startButton");
   const startScreen = document.getElementById("startScreen");
   const pauseButton = document.getElementById("pauseButton");
+  const touchControls = document.getElementById("touchControls");
+  const movementButtons = Array.from(document.querySelectorAll(".move-button"));
   const gameStatus = document.getElementById("gameStatus");
   const levelValue = document.getElementById("levelValue");
   const scoreValue = document.getElementById("scoreValue");
@@ -24,6 +26,13 @@
     !(startButton instanceof HTMLButtonElement) ||
     !(startScreen instanceof HTMLElement) ||
     !(pauseButton instanceof HTMLButtonElement) ||
+    !(touchControls instanceof HTMLElement) ||
+    movementButtons.length !== 2 ||
+    movementButtons.some(
+      (button) =>
+        !(button instanceof HTMLButtonElement) ||
+        !["left", "right"].includes(button.dataset.direction),
+    ) ||
     !(gameStatus instanceof HTMLElement) ||
     !(levelValue instanceof HTMLElement) ||
     !(scoreValue instanceof HTMLElement) ||
@@ -63,6 +72,9 @@
   let levelProgressPercent = 0;
   let loadingTimer;
   let countdownTimer = null;
+  let previousAnimationTime = null;
+  const pressedKeys = new Set();
+  const mobileInputs = new Map();
 
   const CANVAS_WIDTH = canvas.width;
   const CANVAS_HEIGHT = canvas.height;
@@ -70,6 +82,14 @@
   const LIGHTHOUSE_X = CANVAS_WIDTH * 0.77;
   const LANTERN_Y = CANVAS_HEIGHT * 0.235;
   const BEAM_LENGTH = CANVAS_WIDTH * 0.78;
+  const player = {
+    x: CANVAS_WIDTH * 0.65,
+    groundY: CANVAS_HEIGHT * 0.77,
+    facing: 1,
+    walking: false,
+    walkCycle: 0,
+    idleTime: 0,
+  };
 
   const skyGradient = context.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
   skyGradient.addColorStop(0, "#061327");
@@ -197,10 +217,128 @@
       if (remainingSeconds === 0) {
         stopCountdown();
         gameState = GAME_STATE.FINISHED;
+        clearMovementInputs();
         pauseButton.hidden = true;
+        touchControls.hidden = true;
         setGameStatus("Time is up!");
       }
     }, 1000);
+  }
+
+  function isMobileDirectionActive(direction) {
+    for (const activeDirection of mobileInputs.values()) {
+      if (activeDirection === direction) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  function updatePlayer(deltaTime) {
+    if (gameState !== GAME_STATE.PLAYING) {
+      player.walking = false;
+      return;
+    }
+
+    const leftPressed =
+      pressedKeys.has("arrowleft") ||
+      pressedKeys.has("a") ||
+      isMobileDirectionActive("left");
+    const rightPressed =
+      pressedKeys.has("arrowright") ||
+      pressedKeys.has("d") ||
+      isMobileDirectionActive("right");
+    const direction = Number(rightPressed) - Number(leftPressed);
+
+    if (direction === 0) {
+      player.walking = false;
+      player.idleTime += deltaTime;
+      return;
+    }
+
+    player.facing = direction;
+    player.walking = true;
+    player.walkCycle += deltaTime * 10;
+    player.x = Math.max(28, Math.min(CANVAS_WIDTH - 28, player.x + direction * 210 * deltaTime));
+  }
+
+  function clearMovementInputs() {
+    pressedKeys.clear();
+    mobileInputs.clear();
+    player.walking = false;
+  }
+
+  function handleMovementKeyDown(event) {
+    const key = event.key.toLowerCase();
+    if (!["arrowleft", "arrowright", "a", "d"].includes(key)) {
+      return;
+    }
+
+    if (gameState !== GAME_STATE.PLAYING) {
+      return;
+    }
+
+    event.preventDefault();
+    pressedKeys.add(key);
+  }
+
+  function handleMovementKeyUp(event) {
+    const key = event.key.toLowerCase();
+    if (!["arrowleft", "arrowright", "a", "d"].includes(key)) {
+      return;
+    }
+
+    pressedKeys.delete(key);
+    if (gameState === GAME_STATE.PLAYING) {
+      event.preventDefault();
+    }
+  }
+
+  function bindMovementButton(button) {
+    const direction = button.dataset.direction;
+
+    button.addEventListener("pointerdown", (event) => {
+      if (gameState !== GAME_STATE.PLAYING) {
+        return;
+      }
+
+      event.preventDefault();
+      if (event.isTrusted) {
+        button.setPointerCapture(event.pointerId);
+      }
+      mobileInputs.set(`pointer:${event.pointerId}`, direction);
+    });
+
+    const releasePointer = (event) => {
+      mobileInputs.delete(`pointer:${event.pointerId}`);
+    };
+    button.addEventListener("pointerup", releasePointer);
+    button.addEventListener("pointercancel", releasePointer);
+    button.addEventListener("lostpointercapture", releasePointer);
+
+    button.addEventListener(
+      "touchstart",
+      (event) => {
+        if (gameState !== GAME_STATE.PLAYING) {
+          return;
+        }
+
+        event.preventDefault();
+        for (const touch of event.changedTouches) {
+          mobileInputs.set(`touch:${touch.identifier}`, direction);
+        }
+      },
+      { passive: false },
+    );
+
+    const releaseTouches = (event) => {
+      for (const touch of event.changedTouches) {
+        mobileInputs.delete(`touch:${touch.identifier}`);
+      }
+    };
+    button.addEventListener("touchend", releaseTouches, { passive: false });
+    button.addEventListener("touchcancel", releaseTouches, { passive: false });
   }
 
   function drawScene(time) {
@@ -215,6 +353,7 @@
     drawLightReflection(time, beamAngle);
     drawRockyCoast();
     drawLighthouse();
+    drawExplorer();
 
     if (gameState === GAME_STATE.PLAYING) {
       drawCanvasMessage("Game Started!");
@@ -534,6 +673,181 @@
     context.fillRect(LIGHTHOUSE_X - 2, LANTERN_Y - 45, 4, 6);
   }
 
+  function drawExplorer() {
+    const idleBob =
+      gameState === GAME_STATE.PLAYING && !player.walking
+        ? Math.sin(player.idleTime * 2.2) * 1.5
+        : 0;
+    const step = player.walking ? Math.sin(player.walkCycle) : 0;
+    const walkBob = player.walking ? Math.abs(step) * 1.8 : 0;
+    const legSwing = player.walking ? step * 0.38 : 0;
+    const armSwing =
+      player.walking ? Math.sin(player.walkCycle + Math.PI) * 0.38 : Math.sin(player.idleTime * 1.6) * 0.035;
+
+    context.beginPath();
+    context.ellipse(player.x, player.groundY + 2, 23, 5, 0, 0, Math.PI * 2);
+    context.fillStyle = "rgb(3 16 28 / 45%)";
+    context.fill();
+
+    context.save();
+    context.translate(player.x, player.groundY - idleBob - walkBob);
+    context.scale(player.facing, 1);
+
+    drawExplorerBackpack();
+    drawExplorerLeg(-8, legSwing);
+    drawExplorerLeg(7, -legSwing);
+    drawExplorerArm(-1, -armSwing);
+    drawExplorerJacket();
+    drawExplorerArm(1, armSwing);
+    drawExplorerHead();
+
+    context.restore();
+  }
+
+  function drawExplorerBackpack() {
+    context.fillStyle = "#75513b";
+    context.beginPath();
+    context.rect(-25, -61, 15, 25);
+    context.fill();
+    context.fillStyle = "#98704a";
+    context.beginPath();
+    context.rect(-24, -55, 13, 8);
+    context.fill();
+    context.strokeStyle = "#d0a35e";
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.moveTo(-23, -61);
+    context.lineTo(-11, -61);
+    context.stroke();
+  }
+
+  function drawExplorerLeg(x, swing) {
+    context.save();
+    context.translate(x, -37);
+    context.rotate(swing);
+
+    context.beginPath();
+    context.moveTo(-5, 0);
+    context.lineTo(5, 0);
+    context.lineTo(6, 20);
+    context.lineTo(4, 25);
+    context.lineTo(-5, 25);
+    context.closePath();
+    context.fillStyle = "#76513d";
+    context.fill();
+
+    context.fillStyle = "#5a3c30";
+    context.beginPath();
+    context.moveTo(-7, 20);
+    context.lineTo(5, 20);
+    context.lineTo(7, 26);
+    context.lineTo(13, 29);
+    context.lineTo(12, 33);
+    context.lineTo(-8, 33);
+    context.closePath();
+    context.fill();
+    context.fillStyle = "#b18a60";
+    context.fillRect(-4, 23, 8, 2);
+
+    context.restore();
+  }
+
+  function drawExplorerArm(side, swing) {
+    context.save();
+    context.translate(side * 11, -58);
+    context.rotate(swing * side);
+    context.beginPath();
+    context.moveTo(0, 0);
+    context.lineTo(side * 3, 15);
+    context.strokeStyle = "#246b99";
+    context.lineWidth = 8;
+    context.lineCap = "round";
+    context.stroke();
+    context.beginPath();
+    context.arc(side * 3, 17, 4, 0, Math.PI * 2);
+    context.fillStyle = "#edbd91";
+    context.fill();
+    context.restore();
+  }
+
+  function drawExplorerJacket() {
+    context.fillStyle = "#266f9f";
+    context.beginPath();
+    context.moveTo(-13, -64);
+    context.lineTo(-9, -70);
+    context.lineTo(9, -70);
+    context.lineTo(14, -63);
+    context.lineTo(12, -37);
+    context.lineTo(-12, -37);
+    context.closePath();
+    context.fill();
+
+    context.fillStyle = "#1b527a";
+    context.fillRect(-2, -67, 3, 28);
+    context.fillStyle = "#edc777";
+    context.beginPath();
+    context.moveTo(-6, -69);
+    context.lineTo(0, -62);
+    context.lineTo(-5, -56);
+    context.lineTo(-10, -65);
+    context.closePath();
+    context.fill();
+    context.beginPath();
+    context.moveTo(5, -69);
+    context.lineTo(0, -62);
+    context.lineTo(6, -56);
+    context.lineTo(10, -65);
+    context.closePath();
+    context.fill();
+    context.fillStyle = "#d9e3dc";
+    context.fillRect(-10, -46, 20, 2);
+  }
+
+  function drawExplorerHead() {
+    context.beginPath();
+    context.arc(-12, -77, 4, 0, Math.PI * 2);
+    context.arc(12, -77, 4, 0, Math.PI * 2);
+    context.fillStyle = "#d99f78";
+    context.fill();
+
+    context.beginPath();
+    context.arc(0, -78, 13, 0, Math.PI * 2);
+    context.fillStyle = "#f0c49d";
+    context.fill();
+
+    context.beginPath();
+    context.moveTo(-12, -81);
+    context.quadraticCurveTo(-12, -96, 1, -96);
+    context.quadraticCurveTo(13, -94, 13, -82);
+    context.lineTo(7, -85);
+    context.lineTo(2, -82);
+    context.lineTo(-4, -85);
+    context.lineTo(-9, -81);
+    context.closePath();
+    context.fillStyle = "#51372d";
+    context.fill();
+
+    context.fillStyle = "#2e2a28";
+    context.beginPath();
+    context.arc(-4, -78, 1.35, 0, Math.PI * 2);
+    context.arc(5, -78, 1.35, 0, Math.PI * 2);
+    context.fill();
+
+    context.beginPath();
+    context.arc(3, -72, 3.5, 0.15, 1.35);
+    context.strokeStyle = "#a85c4a";
+    context.lineWidth = 1.4;
+    context.stroke();
+
+    context.fillStyle = "#327ba3";
+    context.beginPath();
+    context.ellipse(0, -91, 13, 4, -0.05, Math.PI, Math.PI * 2);
+    context.fill();
+    context.fillRect(-5, -98, 12, 7);
+    context.fillStyle = "#edc777";
+    context.fillRect(2, -96, 3, 3);
+  }
+
   function drawCanvasMessage(message) {
     context.save();
     context.textAlign = "center";
@@ -568,9 +882,11 @@
     }
 
     gameState = GAME_STATE.PLAYING;
+    clearMovementInputs();
     startButton.hidden = true;
     startScreen.hidden = true;
     pauseButton.hidden = false;
+    touchControls.hidden = false;
     pauseButton.textContent = "Pause";
     setGameStatus("Mission in Progress");
     startCountdown();
@@ -580,7 +896,9 @@
     if (gameState === GAME_STATE.PLAYING) {
       gameState = GAME_STATE.PAUSED;
       stopCountdown();
+      clearMovementInputs();
       pauseButton.textContent = "Resume";
+      touchControls.hidden = true;
       setGameStatus("Mission Paused");
       return;
     }
@@ -588,16 +906,29 @@
     if (gameState === GAME_STATE.PAUSED) {
       gameState = GAME_STATE.PLAYING;
       pauseButton.textContent = "Pause";
+      touchControls.hidden = false;
       setGameStatus("Mission in Progress");
       startCountdown();
     }
   }
 
   function animate(timestamp) {
+    const deltaTime =
+      previousAnimationTime === null
+        ? 0
+        : Math.min((timestamp - previousAnimationTime) / 1000, 0.05);
+    previousAnimationTime = timestamp;
+    updatePlayer(deltaTime);
     drawScene(timestamp / 1000);
     window.requestAnimationFrame(animate);
   }
 
+  for (const button of movementButtons) {
+    bindMovementButton(button);
+  }
+  window.addEventListener("keydown", handleMovementKeyDown);
+  window.addEventListener("keyup", handleMovementKeyUp);
+  window.addEventListener("blur", clearMovementInputs);
   startButton.addEventListener("click", startGame);
   pauseButton.addEventListener("click", togglePause);
 

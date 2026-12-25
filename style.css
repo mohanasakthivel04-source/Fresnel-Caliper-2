@@ -300,6 +300,59 @@ h1 {
   display: none;
 }
 
+.touch-controls {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  padding: 12px 16px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: contain;
+}
+
+.touch-controls[hidden] {
+  display: none;
+}
+
+.move-button {
+  width: 76px;
+  height: 76px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgb(237 199 119 / 65%);
+  border-radius: 50%;
+  background: linear-gradient(145deg, #16445c, #0a263c);
+  box-shadow: 0 7px 18px rgb(0 0 0 / 25%), inset 0 1px rgb(255 255 255 / 8%);
+  color: var(--gold);
+  cursor: pointer;
+  font: inherit;
+  font-size: 2rem;
+  line-height: 1;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+  transition:
+    transform 120ms ease,
+    background-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.move-button:hover {
+  transform: translateY(-2px);
+  background-color: #1b506a;
+  box-shadow: 0 9px 20px rgb(0 0 0 / 30%), 0 0 16px rgb(237 199 119 / 12%);
+}
+
+.move-button:active {
+  transform: scale(0.95);
+  background: #1d5871;
+}
+
+.move-button:focus-visible {
+  outline: 3px solid var(--foam);
+  outline-offset: 4px;
+}
+
 .game-status-bar {
   min-height: 64px;
   padding: 11px 4px;
@@ -415,6 +468,18 @@ h1 {
 
   .game-status-bar {
     align-items: stretch;
+  }
+
+  .touch-controls {
+    gap: 18px;
+    padding-block: 10px;
+  }
+
+  .move-button {
+    width: min(22vw, 76px);
+    height: min(22vw, 76px);
+    min-width: 64px;
+    min-height: 64px;
   }
 
   .game-status {
