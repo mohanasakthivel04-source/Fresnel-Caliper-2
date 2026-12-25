@@ -60,7 +60,8 @@
     MENU: "menu",
     PLAYING: "playing",
     PAUSED: "paused",
-    FINISHED: "finished",
+    LEVEL_COMPLETE: "levelComplete",
+    GAME_OVER: "gameOver",
   });
 
   let gameState = GAME_STATE.LOADING;
@@ -90,6 +91,23 @@
     walkCycle: 0,
     idleTime: 0,
   };
+  const collectible = {
+    x: CANVAS_WIDTH * 0.71,
+    y: player.groundY - 25,
+    width: 20,
+    height: 24,
+    collected: false,
+  };
+  const collectibleGlow = context.createRadialGradient(
+    collectible.x + collectible.width / 2,
+    collectible.y + collectible.height / 2,
+    2,
+    collectible.x + collectible.width / 2,
+    collectible.y + collectible.height / 2,
+    26,
+  );
+  collectibleGlow.addColorStop(0, "rgb(255 222 134 / 34%)");
+  collectibleGlow.addColorStop(1, "rgb(255 222 134 / 0%)");
 
   const skyGradient = context.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
   skyGradient.addColorStop(0, "#061327");
@@ -216,7 +234,7 @@
 
       if (remainingSeconds === 0) {
         stopCountdown();
-        gameState = GAME_STATE.FINISHED;
+        gameState = GAME_STATE.GAME_OVER;
         clearMovementInputs();
         pauseButton.hidden = true;
         touchControls.hidden = true;
@@ -254,13 +272,46 @@
     if (direction === 0) {
       player.walking = false;
       player.idleTime += deltaTime;
+    } else {
+      player.facing = direction;
+      player.walking = true;
+      player.walkCycle += deltaTime * 10;
+      player.x = Math.max(
+        28,
+        Math.min(CANVAS_WIDTH - 28, player.x + direction * 210 * deltaTime),
+      );
+    }
+
+    checkCollectibleCollision();
+  }
+
+  function rectanglesOverlap(first, second) {
+    return (
+      first.x < second.x + second.width &&
+      first.x + first.width > second.x &&
+      first.y < second.y + second.height &&
+      first.y + first.height > second.y
+    );
+  }
+
+  function checkCollectibleCollision() {
+    if (gameState !== GAME_STATE.PLAYING || collectible.collected) {
       return;
     }
 
-    player.facing = direction;
-    player.walking = true;
-    player.walkCycle += deltaTime * 10;
-    player.x = Math.max(28, Math.min(CANVAS_WIDTH - 28, player.x + direction * 210 * deltaTime));
+    const playerBounds = {
+      x: player.x - 22,
+      y: player.groundY - 97,
+      width: 44,
+      height: 97,
+    };
+
+    if (rectanglesOverlap(playerBounds, collectible)) {
+      collectible.collected = true;
+      score += 100;
+      renderScore();
+      setGameStatus("Compass token secured! +100 points");
+    }
   }
 
   function clearMovementInputs() {
@@ -353,15 +404,48 @@
     drawLightReflection(time, beamAngle);
     drawRockyCoast();
     drawLighthouse();
+    if (!collectible.collected) {
+      drawCollectible();
+    }
     drawExplorer();
 
     if (gameState === GAME_STATE.PLAYING) {
       drawCanvasMessage("Game Started!");
     } else if (gameState === GAME_STATE.PAUSED) {
       drawCanvasMessage("Paused");
-    } else if (gameState === GAME_STATE.FINISHED) {
+    } else if (gameState === GAME_STATE.LEVEL_COMPLETE) {
+      drawCanvasMessage("Level Complete!");
+    } else if (gameState === GAME_STATE.GAME_OVER) {
       drawCanvasMessage("Time is up!");
     }
+  }
+
+  function drawCollectible() {
+    const centerX = collectible.x + collectible.width / 2;
+    const centerY = collectible.y + collectible.height / 2;
+
+    context.fillStyle = collectibleGlow;
+    context.fillRect(centerX - 26, centerY - 26, 52, 52);
+    context.beginPath();
+    context.arc(centerX, centerY, 9, 0, Math.PI * 2);
+    context.fillStyle = "#efc766";
+    context.fill();
+    context.strokeStyle = "#fff0b9";
+    context.lineWidth = 1.5;
+    context.stroke();
+
+    context.beginPath();
+    context.moveTo(centerX, centerY - 6);
+    context.lineTo(centerX + 2, centerY - 1);
+    context.lineTo(centerX + 6, centerY);
+    context.lineTo(centerX + 1, centerY + 2);
+    context.lineTo(centerX, centerY + 6);
+    context.lineTo(centerX - 2, centerY + 1);
+    context.lineTo(centerX - 6, centerY);
+    context.lineTo(centerX - 1, centerY - 2);
+    context.closePath();
+    context.fillStyle = "#28536a";
+    context.fill();
   }
 
   function drawSky() {
