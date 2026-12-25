@@ -42,6 +42,7 @@
   const completionScreen = document.getElementById("completionScreen");
   const completionTitle = document.getElementById("completionTitle");
   const finalScoreDisplay = document.getElementById("finalScore");
+  const completionProgress = document.getElementById("completionProgress");
   const continueMessage = document.getElementById("continueMessage");
   const continueButton = document.getElementById("continueButton");
   const completionEyebrow = document.getElementById("completionEyebrow");
@@ -106,6 +107,7 @@
     !(completionScreen instanceof HTMLElement) ||
     !(completionTitle instanceof HTMLElement) ||
     !(finalScoreDisplay instanceof HTMLElement) ||
+    !(completionProgress instanceof HTMLElement) ||
     !(continueMessage instanceof HTMLElement) ||
     !(continueButton instanceof HTMLButtonElement) ||
     !(completionEyebrow instanceof HTMLElement) ||
@@ -227,6 +229,7 @@
   let currentPartIndex = 0;
   let partTransitioning = false;
   let level2ObjectiveIndex = 0;
+  const completedPolarityObjectives = new Set();
   let selectedPolarityBlockIds = [];
   let measuredPolarityBlockIds = new Set();
   let activePolarityBlockId = null;
@@ -682,6 +685,10 @@
     const measuredCount = selectedBlocks.filter((block) =>
       measuredPolarityBlockIds.has(block.id),
     ).length;
+    pairSelectionStatus.classList.remove(
+      "is-pair-ready",
+      "is-pair-rejected",
+    );
 
     if (selectedBlocks.length === 0) {
       pairSelectionStatus.textContent = "Select two blocks from the tray.";
@@ -694,8 +701,14 @@
       pairSelectionStatus.textContent =
         `Selected ${measuredCount} of 2 blocks measured. Use the caliper on each block.`;
     } else {
-      pairSelectionStatus.textContent =
-        "Both blocks measured. Join them when their polarities are opposite.";
+      const hasOppositePolarities =
+        selectedBlocks[0].polarity !== selectedBlocks[1].polarity;
+      pairSelectionStatus.textContent = hasOppositePolarities
+        ? "Both measurements verified. Opposite polarities are ready to lock."
+        : "Same polarity detected. Replace one block before pairing.";
+      pairSelectionStatus.classList.add(
+        hasOppositePolarities ? "is-pair-ready" : "is-pair-rejected",
+      );
     }
 
     updatePolarityControls();
@@ -909,6 +922,10 @@
   }
 
   function showLevelCompletion(eyebrow, title, copy, nextMessage, buttonLabel) {
+    if (gameState === GAME_STATE.LEVEL_COMPLETE) {
+      return;
+    }
+
     gameState = GAME_STATE.LEVEL_COMPLETE;
     stopCountdown();
     clearMovementInputs();
@@ -922,6 +939,7 @@
     completionTitle.textContent = title;
     completionCopy.textContent = copy;
     finalScoreDisplay.textContent = String(score);
+    completionProgress.textContent = `${levelProgressPercent}%`;
     continueMessage.textContent = nextMessage;
     continueButton.disabled = false;
     continueButton.textContent = buttonLabel;
@@ -1010,7 +1028,9 @@
     if (firstBlock.polarity === secondBlock.polarity) {
       playErrorSound();
       pairSelectionStatus.textContent =
-        "Same polarity blocks repel. Swap one block for an opposite polarity.";
+        "Same-polarity blocks repel. Replace one with the opposite sign.";
+      pairSelectionStatus.classList.remove("is-pair-ready");
+      pairSelectionStatus.classList.add("is-pair-rejected");
       setTrainingFeedback(
         "Same polarity rejected. Choose one block with the opposite sign.",
         false,
@@ -1035,6 +1055,10 @@
     bridgeVisual.classList.remove("is-locking");
     void bridgeVisual.offsetWidth;
     bridgeVisual.classList.add("is-locking");
+    pairSelectionStatus.classList.remove("is-pair-rejected");
+    pairSelectionStatus.classList.add("is-pair-ready");
+    pairSelectionStatus.textContent =
+      "Opposite polarities matched. Locking the bridge.";
     updatePolarityControls();
     setTrainingFeedback("Opposite polarities detected. Locking the bridge…", true);
     setGameStatus("Bridge locking into place");
@@ -1051,6 +1075,10 @@
       return;
     }
 
+    if (completedPolarityObjectives.has(level2ObjectiveIndex)) {
+      return;
+    }
+    completedPolarityObjectives.add(level2ObjectiveIndex);
     polarityBridgeAnimating = false;
     bridgeVisual.classList.remove("is-locking");
     bridgeVisual.classList.add("is-stable");
@@ -1418,7 +1446,7 @@
       const fogIntensity = getSeaFogIntensity(time);
       updateFogIndicator(fogIntensity);
       drawSeaFog(time);
-      if (fogIntensity >= FOG_VISIBILITY_THRESHOLD) {
+      if (fogIntensity > 0.01) {
         drawPrismRefraction(time, fogIntensity);
       }
     }
@@ -1614,14 +1642,14 @@
       context.beginPath();
       context.moveTo(x, CALIPER_SCALE_Y - tickLength - 4);
       context.lineTo(x, CALIPER_SCALE_Y + 7);
-      context.strokeStyle = isFiveMillimeterMark ? "#344957" : "#526870";
-      context.lineWidth = isFiveMillimeterMark ? 1.5 : 1;
+      context.strokeStyle = isFiveMillimeterMark ? "#9a7744" : "#526870";
+      context.lineWidth = isFiveMillimeterMark ? 1.75 : 1;
       context.stroke();
 
       if (isFiveMillimeterMark) {
         context.textAlign = "center";
         context.textBaseline = "top";
-        context.fillStyle = "#d7e2de";
+        context.fillStyle = "#f1d99e";
         context.font = `${fontSize(compactLayout ? 9 : 11)}px 'Segoe UI', Tahoma, sans-serif`;
         context.fillText(String(halfMillimeter / 2), x, CALIPER_SCALE_Y + 9);
       }
@@ -1769,6 +1797,7 @@
   function drawMeasurementIndicator(leftX, rightX, aligned, fontSize, compactLayout) {
     const indicatorY = 253;
     const color = aligned ? "#91f0c8" : "#7ccbd2";
+    const label = aligned ? "ALIGNED" : `${jawOpeningMm.toFixed(1)} mm`;
     context.save();
     context.strokeStyle = color;
     context.fillStyle = color;
@@ -1782,13 +1811,21 @@
     context.lineTo(rightX, indicatorY + 7);
     context.stroke();
     context.textAlign = "center";
-    context.textBaseline = "bottom";
+    context.textBaseline = "middle";
     context.font = `700 ${fontSize(compactLayout ? 8.5 : 11)}px 'Segoe UI', Tahoma, sans-serif`;
-    context.fillText(
-      aligned ? "ALIGNED" : `${jawOpeningMm.toFixed(1)} mm`,
-      (leftX + rightX) / 2,
-      indicatorY - 3,
-    );
+    const badgeWidth = context.measureText(label).width + 10;
+    const badgeHeight = compactLayout ? 13 : 16;
+    const badgeX = (leftX + rightX - badgeWidth) / 2;
+    const badgeY = indicatorY - badgeHeight - 5;
+    context.fillStyle = "rgb(4 21 34 / 88%)";
+    context.fillRect(badgeX, badgeY, badgeWidth, badgeHeight);
+    context.strokeStyle = aligned
+      ? "rgb(145 240 200 / 72%)"
+      : "rgb(124 203 210 / 55%)";
+    context.lineWidth = 1;
+    context.strokeRect(badgeX, badgeY, badgeWidth, badgeHeight);
+    context.fillStyle = color;
+    context.fillText(label, (leftX + rightX) / 2, badgeY + badgeHeight / 2);
     context.restore();
   }
 
@@ -1820,6 +1857,13 @@
     context.fill();
 
     context.beginPath();
+    context.moveTo(x - 3, CALIPER_SCALE_Y - 6);
+    context.lineTo(x - 3, 286);
+    context.strokeStyle = "rgb(255 255 255 / 68%)";
+    context.lineWidth = 0.75;
+    context.stroke();
+
+    context.beginPath();
     context.arc(x, CALIPER_SCALE_Y - 2, 6, 0, Math.PI * 2);
     context.fillStyle = metalGradient;
     context.fill();
@@ -1834,6 +1878,11 @@
     context.arc(x, 278, 2.4, 0, Math.PI * 2);
     context.fillStyle = "#52666e";
     context.fill();
+    context.beginPath();
+    context.arc(x, 278, 3.2, 0, Math.PI * 2);
+    context.strokeStyle = "rgb(255 255 255 / 62%)";
+    context.lineWidth = 0.7;
+    context.stroke();
 
     context.beginPath();
     context.moveTo(x + tipDirection * 2, CALIPER_SCALE_Y + 8);
@@ -2039,7 +2088,7 @@
     const left = CALIPER_CENTER_X - 245;
     const right = CALIPER_CENTER_X + 245;
     const lineColors = ["#88e9f4", "#f4d88f", "#e5a9dc"];
-    const effectStrength = Math.min(0.28, 0.08 + intensity * 0.3);
+    const effectStrength = Math.min(0.28, intensity * 0.48);
 
     context.save();
     context.beginPath();
@@ -2547,6 +2596,7 @@
     measuredPolarityBlockIds = new Set();
     activePolarityBlockId = null;
     polarityBridgeAnimating = false;
+    completedPolarityObjectives.clear();
     fogStartTime = animationTime;
     lastFogMode = false;
     lastFogPercentBucket = -1;
