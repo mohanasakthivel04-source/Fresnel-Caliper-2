@@ -401,6 +401,9 @@
           Every prism measured true. The lighthouse keeper is proud of you.
         </p>
         <div id="beaconActivation" class="beacon-activation" aria-hidden="true" hidden>
+          <span class="beacon-activation-tower">
+            <span class="beacon-activation-lantern"></span>
+          </span>
           <span class="beacon-activation-core">✦</span>
         </div>
         <div class="final-score">
@@ -408,8 +411,21 @@
           <strong id="finalScore">0</strong>
         </div>
         <div class="completion-progress">
-          <span>Level Progress</span>
-          <strong id="completionProgress">100%</strong>
+          <div class="completion-progress-copy">
+            <span>Level Progress</span>
+            <strong id="completionProgress">100%</strong>
+          </div>
+          <div
+            id="completionProgressTrack"
+            class="completion-progress-track"
+            role="progressbar"
+            aria-label="Level completion"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="100"
+          >
+            <span id="completionProgressBar" class="completion-progress-bar"></span>
+          </div>
         </div>
         <p id="continueMessage" class="continue-message">
           More lighthouse missions are coming soon.

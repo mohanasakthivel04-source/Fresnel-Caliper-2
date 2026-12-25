@@ -388,6 +388,16 @@ h1 {
     rgb(4 21 34 / 74%);
 }
 
+.training-panel.is-level-five .measurement-readout strong {
+  color: #fff0b7;
+  text-shadow: 0 0 12px rgb(255 220 132 / 22%);
+}
+
+.training-panel.is-level-five .fog-meter-fill {
+  background: linear-gradient(90deg, #63d8c3, #e6d58e 62%, #ffc08a);
+  box-shadow: 0 0 12px rgb(111 224 201 / 34%);
+}
+
 .polarity-panel {
   position: relative;
   overflow: hidden;
@@ -1055,6 +1065,26 @@ h1 {
   opacity: 0.65;
 }
 
+.training-panel.is-level-five .bridge-visual.is-locking .bridge-piece {
+  border-color: rgb(255 241 185 / 92%);
+  box-shadow:
+    inset 0 1px rgb(255 255 255 / 34%),
+    0 0 22px rgb(126 238 214 / 48%);
+}
+
+.training-panel.is-level-five .bridge-visual.is-locking .bridge-joint {
+  color: #fff4bd;
+  text-shadow: 0 0 8px #fff0ae, 0 0 24px #69e8d0;
+}
+
+.training-panel.is-level-five .bridge-visual.is-stable .bridge-piece {
+  animation: level-five-bridge-glow 3s ease-in-out infinite;
+}
+
+.training-panel.is-level-five .bridge-visual.is-stable::before {
+  box-shadow: 0 0 24px 7px rgb(145 240 200 / 62%);
+}
+
 .pair-button {
   width: min(100%, 320px);
   min-height: 44px;
@@ -1262,6 +1292,12 @@ h1 {
   animation-play-state: paused;
 }
 
+.training-panel.is-paused .bridge-visual.is-stable,
+.training-panel.is-paused .bridge-visual.is-stable > *,
+.training-panel.is-paused .bridge-visual.is-stable::before {
+  animation-play-state: paused;
+}
+
 .training-panel.is-paused .polarity-panel.is-rejecting,
 .training-panel.is-paused .polarity-block-button.is-rejected {
   animation-play-state: paused;
@@ -1448,6 +1484,8 @@ h1 {
 }
 
 .completion-screen.is-final-victory .completion-card {
+  position: relative;
+  isolation: isolate;
   border-color: rgb(255 231 163 / 90%);
   background:
     radial-gradient(ellipse at 50% 12%, rgb(255 219 125 / 26%), transparent 48%),
@@ -1459,6 +1497,25 @@ h1 {
     inset 0 1px rgb(255 255 255 / 12%);
 }
 
+.completion-screen.is-final-victory .completion-card::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    conic-gradient(
+      from 35deg,
+      transparent,
+      rgb(255 232 161 / 13%),
+      transparent 22%,
+      rgb(115 219 194 / 9%),
+      transparent 48%
+    );
+  background-size: 200% 200%;
+  content: "";
+  pointer-events: none;
+  animation: victory-aurora 18s ease-in-out infinite alternate;
+}
+
 .completion-screen.is-final-victory .completion-card h2 {
   color: #fff1bb;
   text-shadow: 0 0 24px rgb(255 222 134 / 42%);
@@ -1466,6 +1523,12 @@ h1 {
 
 .completion-screen.is-final-victory .final-score {
   border-color: rgb(255 225 151 / 66%);
+  box-shadow: inset 0 1px rgb(255 255 255 / 8%), 0 0 20px rgb(255 215 122 / 10%);
+}
+
+.completion-screen.is-final-victory .final-score strong {
+  color: #ffe39a;
+  text-shadow: 0 0 16px rgb(255 216 122 / 46%);
 }
 
 .completion-screen.is-final-victory .completion-progress {
@@ -1474,11 +1537,10 @@ h1 {
 
 .beacon-activation {
   position: relative;
-  width: 108px;
-  height: 82px;
+  width: 124px;
+  height: 104px;
   margin: 6px auto 16px;
-  display: grid;
-  place-items: center;
+  display: block;
   color: #fff1b8;
   isolation: isolate;
 }
@@ -1514,11 +1576,43 @@ h1 {
   filter: blur(3px);
 }
 
+.beacon-activation-tower {
+  position: absolute;
+  z-index: 1;
+  bottom: 8px;
+  left: 50%;
+  width: 32px;
+  height: 43px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #976d54, #f3e4bd 28%, #fff5d6 58%, #ae7a4f);
+  clip-path: polygon(22% 0, 78% 0, 94% 100%, 6% 100%);
+  filter: drop-shadow(0 0 10px rgb(255 220 132 / 52%));
+  transform-origin: center bottom;
+}
+
+.beacon-activation-lantern {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 31px;
+  height: 12px;
+  transform: translateX(-50%);
+  border: 1px solid rgb(255 247 205 / 94%);
+  border-radius: 3px;
+  background: linear-gradient(90deg, #c58e4f, #fff6c8 48%, #d29b52);
+  box-shadow: 0 0 18px 7px rgb(255 223 137 / 62%);
+}
+
 .beacon-activation-core {
+  position: absolute;
+  z-index: 2;
+  top: 9px;
+  left: 50%;
   width: 38px;
   height: 38px;
   display: grid;
   place-items: center;
+  transform: translateX(-50%) scale(0.35);
   border: 1px solid rgb(255 239 183 / 92%);
   border-radius: 50%;
   background: radial-gradient(circle, #fff6c8 0%, #edc777 28%, #b78042 70%, #174258 100%);
@@ -1526,7 +1620,14 @@ h1 {
   color: #123348;
   font-size: 1.4rem;
   opacity: 0;
-  transform: scale(0.35);
+}
+
+.beacon-activation.is-activating .beacon-activation-tower {
+  animation: lighthouse-tower-rise 950ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.beacon-activation.is-activating .beacon-activation-lantern {
+  animation: lighthouse-lantern-glow 2.4s ease-in-out infinite 950ms;
 }
 
 .beacon-activation.is-activating::before {
@@ -1598,9 +1699,8 @@ h1 {
   width: min(100%, 250px);
   margin: 9px auto 0;
   padding: 9px 14px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
+  gap: 8px;
   border: 1px solid rgb(110 218 179 / 30%);
   border-radius: 9px;
   background: rgb(4 21 34 / 52%);
@@ -1608,9 +1708,43 @@ h1 {
   font-size: 0.84rem;
 }
 
+.completion-progress-copy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .completion-progress strong {
   color: #a4ebca;
   font-variant-numeric: tabular-nums;
+}
+
+.completion-progress-track {
+  height: 7px;
+  overflow: hidden;
+  border: 1px solid rgb(187 225 216 / 25%);
+  border-radius: 99px;
+  background: rgb(2 14 24 / 80%);
+}
+
+.completion-progress-bar {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #66d5be, #f4d68d);
+  box-shadow: 0 0 12px rgb(145 240 200 / 48%);
+  transition: width 450ms ease-out;
+}
+
+.completion-screen.is-final-victory .completion-progress-track {
+  border-color: rgb(255 225 151 / 54%);
+}
+
+.completion-screen.is-final-victory .completion-progress-bar {
+  background: linear-gradient(90deg, #70e0c8, #fff0ab, #f3c95f);
+  box-shadow: 0 0 16px rgb(255 220 132 / 62%);
 }
 
 .final-score strong {
@@ -1877,19 +2011,19 @@ h1 {
 @keyframes beacon-ignite {
   0% {
     opacity: 0;
-    transform: scale(0.35);
+    transform: translateX(-50%) scale(0.35);
     filter: brightness(0.55);
   }
 
   72% {
     opacity: 1;
-    transform: scale(1.2);
+    transform: translateX(-50%) scale(1.2);
     filter: brightness(1.5);
   }
 
   100% {
     opacity: 1;
-    transform: scale(1);
+    transform: translateX(-50%) scale(1);
     filter: brightness(1);
   }
 }
@@ -2046,6 +2180,54 @@ h1 {
   to {
     transform: translateX(520%) skewX(-18deg);
     opacity: 0;
+  }
+}
+
+@keyframes lighthouse-tower-rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 7px) scaleY(0.7);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scaleY(1);
+  }
+}
+
+@keyframes lighthouse-lantern-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 15px 5px rgb(255 223 137 / 48%);
+  }
+
+  50% {
+    box-shadow: 0 0 23px 10px rgb(255 239 183 / 92%);
+  }
+}
+
+@keyframes level-five-bridge-glow {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 1px rgb(255 255 255 / 28%),
+      0 0 14px rgb(137 224 187 / 34%);
+  }
+
+  50% {
+    box-shadow:
+      inset 0 1px rgb(255 255 255 / 40%),
+      0 0 24px rgb(255 225 151 / 60%);
+  }
+}
+
+@keyframes victory-aurora {
+  from {
+    background-position: 0% 50%;
+  }
+
+  to {
+    background-position: 100% 50%;
   }
 }
 

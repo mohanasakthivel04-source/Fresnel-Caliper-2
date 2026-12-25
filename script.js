@@ -56,6 +56,8 @@
   const completionTitle = document.getElementById("completionTitle");
   const finalScoreDisplay = document.getElementById("finalScore");
   const completionProgress = document.getElementById("completionProgress");
+  const completionProgressTrack = document.getElementById("completionProgressTrack");
+  const completionProgressBar = document.getElementById("completionProgressBar");
   const continueMessage = document.getElementById("continueMessage");
   const continueButton = document.getElementById("continueButton");
   const completionEyebrow = document.getElementById("completionEyebrow");
@@ -134,6 +136,8 @@
     !(completionTitle instanceof HTMLElement) ||
     !(finalScoreDisplay instanceof HTMLElement) ||
     !(completionProgress instanceof HTMLElement) ||
+    !(completionProgressTrack instanceof HTMLElement) ||
+    !(completionProgressBar instanceof HTMLElement) ||
     !(continueMessage instanceof HTMLElement) ||
     !(continueButton instanceof HTMLButtonElement) ||
     !(completionEyebrow instanceof HTMLElement) ||
@@ -1650,6 +1654,12 @@
     }
     finalScoreDisplay.textContent = String(score);
     completionProgress.textContent = `${levelProgressPercent}%`;
+    completionProgressTrack.setAttribute("aria-valuenow", String(levelProgressPercent));
+    completionProgressTrack.setAttribute(
+      "aria-valuetext",
+      `${levelProgressPercent}% complete`,
+    );
+    completionProgressBar.style.width = `${levelProgressPercent}%`;
     continueMessage.textContent = nextMessage;
     continueButton.disabled = false;
     continueButton.textContent = buttonLabel;
@@ -2330,6 +2340,9 @@
     drawLightReflection(time, beamAngle, fogIntensity);
     drawRockyCoast();
     drawLighthouse();
+    if (currentLevel === 5) {
+      drawLevelFiveBeaconAura(time);
+    }
     if (currentLevel === 3 || currentLevel === 4 || currentLevel === 5) {
       drawSeaFog(time);
       drawFogParticles(time, fogIntensity);
@@ -2730,10 +2743,12 @@
   ) {
     const bevel = context.createLinearGradient(0, y, 0, y + height);
     const isAdvancedPrism = currentLevel === 4 || currentLevel === 5;
-    const highlightColor =
-      part.polarity === "positive" ? "#dcfff4" : "#fff0d4";
-    const shadeColor =
-      part.polarity === "positive" ? "#20525f" : "#5e3d35";
+    const highlightColor = currentLevel === 5
+      ? part.polarity === "positive" ? "#d4fff7" : "#fff0c8"
+      : part.polarity === "positive" ? "#dcfff4" : "#fff0d4";
+    const shadeColor = currentLevel === 5
+      ? part.polarity === "positive" ? "#164657" : "#583b38"
+      : part.polarity === "positive" ? "#20525f" : "#5e3d35";
     bevel.addColorStop(0, isAdvancedPrism ? highlightColor : "#e7f3e5");
     bevel.addColorStop(0.18, partColor);
     bevel.addColorStop(0.4, isAdvancedPrism ? highlightColor : partColor);
@@ -2745,29 +2760,7 @@
     context.globalAlpha = isAdvancedPrism
       ? 0.76 + partArrivalProgress * 0.24
       : 0.55 + partArrivalProgress * 0.45;
-    context.beginPath();
-    if (part.shape === "cylinder") {
-      const radius = height / 2;
-      context.moveTo(x + radius, y);
-      context.lineTo(x + width - radius, y);
-      context.quadraticCurveTo(x + width, y, x + width, y + radius);
-      context.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
-      context.lineTo(x + radius, y + height);
-      context.quadraticCurveTo(x, y + height, x, y + radius);
-      context.quadraticCurveTo(x, y, x + radius, y);
-    } else if (part.shape === "triangle") {
-      context.moveTo(x + width * 0.5, y);
-      context.lineTo(x + width, y + height);
-      context.lineTo(x, y + height);
-    } else {
-      context.moveTo(x + width * 0.14, y);
-      context.lineTo(x + width * 0.86, y);
-      context.lineTo(x + width, y + height * 0.5);
-      context.lineTo(x + width * 0.86, y + height);
-      context.lineTo(x + width * 0.14, y + height);
-      context.lineTo(x, y + height * 0.5);
-    }
-    context.closePath();
+    tracePrismShape(part.shape, x, y, width, height);
     context.shadowColor = partColor;
     context.shadowBlur = isAdvancedPrism
       ? partArrivalProgress < 1
@@ -2799,6 +2792,29 @@
       context.strokeStyle = "rgb(255 255 255 / 82%)";
       context.lineWidth = Math.max(0.8, width * 0.012);
       context.stroke();
+      context.restore();
+    }
+
+    if (currentLevel === 5) {
+      context.save();
+      tracePrismShape(part.shape, x, y, width, height);
+      context.clip();
+      const sheenOffset =
+        positiveModulo(animationTime * 0.22 + part.widthMm * 0.035, 1.45) - 0.22;
+      const sheenX = x + width * sheenOffset;
+      const sheen = context.createLinearGradient(
+        sheenX - width * 0.12,
+        y,
+        sheenX + width * 0.12,
+        y + height,
+      );
+      sheen.addColorStop(0, "rgb(255 255 255 / 0%)");
+      sheen.addColorStop(0.5, "rgb(255 255 255 / 38%)");
+      sheen.addColorStop(1, "rgb(255 255 255 / 0%)");
+      context.globalCompositeOperation = "screen";
+      context.globalAlpha = 0.62;
+      context.fillStyle = sheen;
+      context.fillRect(x, y, width, height);
       context.restore();
     }
 
@@ -2839,6 +2855,32 @@
       y + height / 2,
     );
     context.restore();
+  }
+
+  function tracePrismShape(shape, x, y, width, height) {
+    context.beginPath();
+    if (shape === "cylinder") {
+      const radius = height / 2;
+      context.moveTo(x + radius, y);
+      context.lineTo(x + width - radius, y);
+      context.quadraticCurveTo(x + width, y, x + width, y + radius);
+      context.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      context.lineTo(x + radius, y + height);
+      context.quadraticCurveTo(x, y + height, x, y + radius);
+      context.quadraticCurveTo(x, y, x + radius, y);
+    } else if (shape === "triangle") {
+      context.moveTo(x + width * 0.5, y);
+      context.lineTo(x + width, y + height);
+      context.lineTo(x, y + height);
+    } else {
+      context.moveTo(x + width * 0.14, y);
+      context.lineTo(x + width * 0.86, y);
+      context.lineTo(x + width, y + height * 0.5);
+      context.lineTo(x + width * 0.86, y + height);
+      context.lineTo(x + width * 0.14, y + height);
+      context.lineTo(x, y + height * 0.5);
+    }
+    context.closePath();
   }
 
   function drawMeasurementIndicator(leftX, rightX, aligned, fontSize, compactLayout) {
@@ -2942,6 +2984,20 @@
         : "rgb(177 225 223 / 48%)";
       context.lineWidth = 0.75;
       context.stroke();
+    }
+
+    if (currentLevel === 5) {
+      context.beginPath();
+      context.moveTo(x + tipDirection * 13, 290);
+      context.lineTo(x + tipDirection * 13, 297);
+      context.strokeStyle = aligned
+        ? "rgb(255 231 163 / 92%)"
+        : "rgb(176 234 231 / 64%)";
+      context.lineWidth = 1.15;
+      context.shadowColor = color;
+      context.shadowBlur = aligned ? 8 * glowPulse : 2;
+      context.stroke();
+      context.shadowBlur = 0;
     }
 
     context.beginPath();
@@ -3304,6 +3360,20 @@
       290 + Math.sin(time * 0.64 + 1) * 5,
     );
     context.stroke();
+    if (currentLevel === 5) {
+      context.globalAlpha = Math.min(0.12, intensity * 0.14);
+      context.strokeStyle = "#ffe6a0";
+      context.lineWidth = 0.9;
+      context.beginPath();
+      context.moveTo(214, 304 + Math.sin(time * 0.52 + 1) * 4);
+      context.quadraticCurveTo(
+        CALIPER_CENTER_X,
+        315 + Math.sin(time * 0.48) * 5,
+        746,
+        302 + Math.cos(time * 0.57) * 4,
+      );
+      context.stroke();
+    }
     context.restore();
   }
 
@@ -3548,9 +3618,15 @@
     }
 
     const fogReflection = currentLevel === 3 || currentLevel === 4 || currentLevel === 5;
-    const reflectionWidth = fogReflection ? 38 + fogIntensity * 12 : 38;
+    const victoryShimmer =
+      currentLevel === 5 && levelFiveCompleted
+        ? 0.5 + Math.sin(time * 2.4) * 0.5
+        : 0;
+    const reflectionWidth =
+      (fogReflection ? 38 + fogIntensity * 12 : 38) + victoryShimmer * 12;
     const hazeGlow =
-      fogReflection ? Math.min(0.1, fogIntensity * 0.14) : 0;
+      (fogReflection ? Math.min(0.1, fogIntensity * 0.14) : 0) +
+      victoryShimmer * 0.05;
     const reflection = context.createLinearGradient(
       reflectionX - reflectionWidth,
       0,
@@ -3574,7 +3650,8 @@
       const width = 7 + (shimmer + 1) * 8;
       const drift = Math.sin(time * 1.8 + index) * (5 + index);
       const glimmerBoost =
-        fogReflection ? Math.min(0.05, fogIntensity * 0.07) : 0;
+        (fogReflection ? Math.min(0.05, fogIntensity * 0.07) : 0) +
+        victoryShimmer * 0.06;
       context.fillStyle = `rgba(255, 219, 143, ${0.07 + (shimmer + 1) * 0.035 + glimmerBoost})`;
       context.fillRect(reflectionX + drift - width / 2, y, width, 1.5);
     }
@@ -3644,6 +3721,48 @@
     context.fill();
 
     drawLanternRoom();
+  }
+
+  function drawLevelFiveBeaconAura(time) {
+    const activation = levelFiveCompleted ? 1 : 0;
+    const pulse = 0.5 + Math.sin(time * (activation ? 2.6 : 1.1)) * 0.5;
+    const radius = 48 + activation * 22 + pulse * (activation ? 9 : 4);
+    const glow = context.createRadialGradient(
+      LIGHTHOUSE_X,
+      LANTERN_Y,
+      1,
+      LIGHTHOUSE_X,
+      LANTERN_Y,
+      radius,
+    );
+    glow.addColorStop(0, `rgba(255, 237, 175, ${0.32 + activation * 0.2})`);
+    glow.addColorStop(0.24, `rgba(255, 211, 119, ${0.18 + pulse * 0.08})`);
+    glow.addColorStop(1, "rgba(255, 211, 119, 0)");
+
+    context.save();
+    context.globalCompositeOperation = "screen";
+    context.fillStyle = glow;
+    context.fillRect(
+      LIGHTHOUSE_X - radius,
+      LANTERN_Y - radius,
+      radius * 2,
+      radius * 2,
+    );
+    context.globalAlpha = 0.18 + activation * (0.14 + pulse * 0.1);
+    context.strokeStyle = "#ffe6a0";
+    context.lineWidth = activation ? 1.6 : 1;
+    context.beginPath();
+    context.ellipse(
+      LIGHTHOUSE_X,
+      LANTERN_Y,
+      radius * 0.72,
+      radius * 0.42,
+      time * 0.035,
+      0,
+      Math.PI * 2,
+    );
+    context.stroke();
+    context.restore();
   }
 
   function drawTowerStripe(y, thickness, color, towerTop, towerBase) {
