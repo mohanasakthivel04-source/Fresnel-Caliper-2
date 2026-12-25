@@ -15,6 +15,7 @@
   const polarityPanel = document.getElementById("polarityPanel");
   const polarityDifficulty = document.getElementById("polarityDifficulty");
   const fogIndicator = document.getElementById("fogIndicator");
+  const fogIndicatorLabel = document.getElementById("fogIndicatorLabel");
   const fogStatus = document.getElementById("fogStatus");
   const fogIntensityValue = document.getElementById("fogIntensityValue");
   const fogMeter = document.getElementById("fogMeter");
@@ -82,6 +83,7 @@
     !(polarityPanel instanceof HTMLElement) ||
     !(polarityDifficulty instanceof HTMLElement) ||
     !(fogIndicator instanceof HTMLElement) ||
+    !(fogIndicatorLabel instanceof HTMLElement) ||
     !(fogStatus instanceof HTMLElement) ||
     !(fogIntensityValue instanceof HTMLElement) ||
     !(fogMeter instanceof HTMLElement) ||
@@ -170,6 +172,8 @@
   let fogStartTime = 0;
   let lastFogMode = false;
   let lastFogPercentBucket = -1;
+  let lastFogSeverity = "clear";
+  let pausedLevelThreeTransitions = [];
   let audioContext = null;
   let audioTransitionPromise = null;
   let soundEnabled = true;
@@ -264,6 +268,7 @@
       frequency: 0.014,
       phase: 850,
       wavePhase: 0.9,
+      depth: 1,
     },
     {
       y: 272,
@@ -275,6 +280,7 @@
       frequency: 0.019,
       phase: 1450,
       wavePhase: 2.1,
+      depth: 0.84,
     },
     {
       y: 296,
@@ -286,6 +292,7 @@
       frequency: 0.024,
       phase: 620,
       wavePhase: 3.3,
+      depth: 0.7,
     },
     {
       y: 260,
@@ -297,6 +304,7 @@
       frequency: 0.027,
       phase: 1160,
       wavePhase: 4.1,
+      depth: 0.9,
     },
   ];
   let currentPartIndex = 0;
@@ -392,6 +400,24 @@
   }
 
   const stars = createStars();
+  function createFogParticles() {
+    let seed = 314159;
+    const random = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
+    return Array.from({ length: 48 }, () => ({
+      x: random() * CANVAS_WIDTH,
+      y: 232 + random() * 94,
+      radius: 0.7 + random() * 1.8,
+      drift: 8 + random() * 15,
+      phase: random() * Math.PI * 2,
+      depth: 0.35 + random() * 0.65,
+    }));
+  }
+
+  const fogParticles = createFogParticles();
   const clouds = [
     { startX: -110, y: 72, scale: 0.72, speed: 8, opacity: 0.13 },
     { startX: 250, y: 116, scale: 0.95, speed: 5, opacity: 0.1 },
@@ -669,6 +695,7 @@
     levelProgressBar.style.width = `${levelProgressPercent}%`;
     progressPercent.textContent = `${levelProgressPercent}%`;
     levelProgress.setAttribute("aria-valuenow", String(levelProgressPercent));
+    levelProgress.classList.toggle("is-level-three", currentLevel === 3);
   }
 
   function getCurrentTrainingPart() {
@@ -1394,7 +1421,8 @@
       submitMeasurementButton.disabled = false;
     }
     renderedJawOpeningMm +=
-      (jawOpeningMm - renderedJawOpeningMm) * Math.min(1, deltaTime * 16);
+      (jawOpeningMm - renderedJawOpeningMm) *
+      (1 - Math.exp(-14 * deltaTime));
     if (Math.abs(jawOpeningMm - renderedJawOpeningMm) < 0.01) {
       renderedJawOpeningMm = jawOpeningMm;
     }
@@ -1574,10 +1602,18 @@
     drawClouds(time);
     drawDistantCoast();
     drawOcean(time);
+    const fogIntensity =
+      currentLevel === 2 || currentLevel === 3 ? getSeaFogIntensity(time) : 0;
     const beamAngle = drawBeaconBeam(time);
-    drawLightReflection(time, beamAngle);
+    drawLightReflection(time, beamAngle, fogIntensity);
     drawRockyCoast();
     drawLighthouse();
+    if (currentLevel === 3) {
+      updateFogIndicator(fogIntensity);
+      drawSeaFog(time);
+      drawFogParticles(time, fogIntensity);
+      drawFogBeaconScatter(fogIntensity, beamAngle);
+    }
     if (!collectible.collected) {
       drawCollectible();
     }
@@ -1585,9 +1621,10 @@
       drawCaliper();
     }
     if (currentLevel === 2 || currentLevel === 3) {
-      const fogIntensity = getSeaFogIntensity(time);
       updateFogIndicator(fogIntensity);
-      drawSeaFog(time);
+      if (currentLevel === 2) {
+        drawSeaFog(time);
+      }
       if (fogIntensity > 0.01) {
         drawPrismRefraction(time, fogIntensity);
       }
@@ -1818,6 +1855,10 @@
       }
     }
 
+    if (currentLevel === 3) {
+      drawLevelThreeToleranceGuides(part);
+    }
+
     const vernierWidth = rightJawX - leftJawX;
     const vernierGradient = context.createLinearGradient(
       0,
@@ -1873,6 +1914,38 @@
       context.fillStyle = "#9db7bd";
       context.font = `${fontSize(10)}px 'Segoe UI', Tahoma, sans-serif`;
       context.fillText("VERNIER SCALE  ·  mm", panelX + 18, panelY + panelHeight - 17);
+    }
+    context.restore();
+  }
+
+  function drawLevelThreeToleranceGuides(part) {
+    const halfWidth = (part.widthMm * CALIPER_PIXELS_PER_MM) / 2;
+    const toleranceHalfWidth =
+      (part.toleranceMm * CALIPER_PIXELS_PER_MM) / 2;
+    const markerY = CALIPER_SCALE_Y - 20;
+    const guideOpacity = 0.62 + Math.sin(animationTime * 2) * 0.12;
+
+    context.save();
+    context.globalCompositeOperation = "screen";
+    context.globalAlpha = guideOpacity;
+    context.fillStyle = "#91f0c8";
+    context.strokeStyle = "#c3f6da";
+    context.lineWidth = 1;
+
+    for (const targetX of [
+      CALIPER_CENTER_X - halfWidth,
+      CALIPER_CENTER_X + halfWidth,
+    ]) {
+      context.fillRect(
+        targetX - toleranceHalfWidth,
+        markerY,
+        toleranceHalfWidth * 2,
+        3,
+      );
+      context.beginPath();
+      context.moveTo(targetX, markerY - 2);
+      context.lineTo(targetX, CALIPER_SCALE_Y - 7);
+      context.stroke();
     }
     context.restore();
   }
@@ -1995,6 +2068,10 @@
   function drawCaliperJaw(x, side, aligned) {
     const color = aligned ? "#f4d88f" : "#b9e0df";
     const tipDirection = side === "left" ? 1 : -1;
+    const glowPulse =
+      currentLevel === 3 && aligned
+        ? 0.82 + Math.sin(animationTime * 3) * 0.18
+        : 1;
     const metalGradient = context.createLinearGradient(x - 7, 0, x + 7, 0);
     metalGradient.addColorStop(0, "#536872");
     metalGradient.addColorStop(0.22, "#dce7e2");
@@ -2007,7 +2084,7 @@
     context.fillStyle = metalGradient;
     context.lineWidth = 1.25;
     context.shadowColor = color;
-    context.shadowBlur = aligned ? 16 : 5;
+    context.shadowBlur = aligned ? 16 * glowPulse : 5;
 
     context.beginPath();
     context.moveTo(x - 6, CALIPER_SCALE_Y - 8);
@@ -2025,6 +2102,17 @@
     context.strokeStyle = "rgb(255 255 255 / 68%)";
     context.lineWidth = 0.75;
     context.stroke();
+
+    if (currentLevel === 3) {
+      context.beginPath();
+      context.moveTo(x + 3, CALIPER_SCALE_Y - 6);
+      context.lineTo(x + 3, 286);
+      context.strokeStyle = aligned
+        ? "rgb(255 237 184 / 82%)"
+        : "rgb(177 225 223 / 48%)";
+      context.lineWidth = 0.75;
+      context.stroke();
+    }
 
     context.beginPath();
     context.arc(x, CALIPER_SCALE_Y - 2, 6, 0, Math.PI * 2);
@@ -2156,9 +2244,10 @@
         0,
         1 - Math.abs(280 - fogCenterY) / verticalRange,
       );
+      const depth = currentLevel === 3 ? layer.depth : 1;
       const layerIntensity = Math.min(
         0.8,
-        layer.opacity * 2.1 * horizontalFade * verticalFade,
+        layer.opacity * depth * 2.1 * horizontalFade * verticalFade,
       );
       clearVisibility *= 1 - layerIntensity;
     }
@@ -2171,18 +2260,42 @@
     const percentBucket = Math.round(percent / 5) * 5;
     const isFoggy = intensity >= FOG_VISIBILITY_THRESHOLD;
 
+    if (currentLevel === 3) {
+      const severity =
+        intensity < 0.08 ? "clear" : intensity < 0.38 ? "moderate" : "poor";
+      fogIndicator.classList.toggle("is-clear", severity === "clear");
+      fogIndicator.classList.toggle("is-moderate", severity === "moderate");
+      fogIndicator.classList.toggle("is-poor", severity === "poor");
+      fogIndicator.classList.toggle("is-foggy", severity !== "clear");
+      if (severity !== lastFogSeverity) {
+        fogStatus.textContent =
+          severity === "clear"
+            ? "Visibility clear · full sight"
+            : severity === "moderate"
+              ? "Moderate fog · targets remain visible"
+              : "Dense fog · low visibility";
+        lastFogSeverity = severity;
+      }
+    } else {
+      fogIndicator.classList.remove("is-clear", "is-moderate", "is-poor");
+    }
+
     if (percentBucket !== lastFogPercentBucket) {
-      fogIntensityValue.textContent = `${percentBucket}%`;
-      fogMeter.setAttribute("aria-valuenow", String(percentBucket));
+      const displayedPercent =
+        currentLevel === 3 ? 100 - percentBucket : percentBucket;
+      fogIntensityValue.textContent = `${displayedPercent}%`;
+      fogMeter.setAttribute("aria-valuenow", String(displayedPercent));
       fogMeter.setAttribute(
         "aria-valuetext",
-        `${percentBucket}% fog intensity`,
+        currentLevel === 3
+          ? `${displayedPercent}% visibility; ${fogStatus.textContent}`
+          : `${percentBucket}% fog intensity`,
       );
-      fogMeterFill.style.width = `${percentBucket}%`;
+      fogMeterFill.style.width = `${displayedPercent}%`;
       lastFogPercentBucket = percentBucket;
     }
 
-    if (isFoggy !== lastFogMode) {
+    if (currentLevel !== 3 && isFoggy !== lastFogMode) {
       fogIndicator.classList.toggle("is-foggy", isFoggy);
       fogStatus.textContent = isFoggy
         ? "Fog crossing caliper · visibility reduced"
@@ -2223,7 +2336,10 @@
 
     context.save();
     context.globalCompositeOperation = "screen";
-    context.globalAlpha = layer.opacity;
+    const depth = currentLevel === 3 ? layer.depth : 1;
+    context.globalAlpha = layer.opacity * depth;
+    context.shadowColor = "rgb(187 220 230 / 38%)";
+    context.shadowBlur = currentLevel === 3 ? 5 + depth * 6 : 0;
     context.beginPath();
     context.moveTo(points[0].x, points[0].top);
     for (let index = 1; index < points.length; index += 1) {
@@ -2251,11 +2367,83 @@
     }
   }
 
+  function drawFogParticles(time, intensity) {
+    if (intensity < 0.04) {
+      return;
+    }
+
+    context.save();
+    context.globalCompositeOperation = "screen";
+    for (const particle of fogParticles) {
+      const x = positiveModulo(
+        particle.x + time * particle.drift,
+        CANVAS_WIDTH + 24,
+      ) - 12;
+      const y =
+        particle.y +
+        Math.sin(time * 0.7 + particle.phase) * 5 +
+        Math.cos(time * 0.31 + particle.phase) * 2;
+      const opacity = Math.min(0.2, (0.035 + intensity * 0.16) * particle.depth);
+      const radius = particle.radius * (0.8 + intensity * 0.35);
+
+      context.globalAlpha = opacity;
+      context.fillStyle = "#d7f0ed";
+      context.beginPath();
+      context.arc(x, y, radius, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.restore();
+  }
+
+  function drawFogBeaconScatter(intensity, beamAngle) {
+    const downwardAngle = Math.sin(beamAngle);
+    if (intensity < 0.04 || downwardAngle <= 0.12) {
+      return;
+    }
+
+    const scatterY = 278;
+    const distance = (scatterY - LANTERN_Y) / downwardAngle;
+    const scatterX = LIGHTHOUSE_X + Math.cos(beamAngle) * distance;
+    if (scatterX < 0 || scatterX > CANVAS_WIDTH) {
+      return;
+    }
+
+    const radius = 38 + intensity * 44;
+    const glow = context.createRadialGradient(
+      scatterX,
+      scatterY,
+      2,
+      scatterX,
+      scatterY,
+      radius,
+    );
+    glow.addColorStop(0, `rgb(255 226 166 / ${intensity * 0.22})`);
+    glow.addColorStop(0.38, `rgb(157 225 238 / ${intensity * 0.12})`);
+    glow.addColorStop(1, "rgb(157 225 238 / 0%)");
+
+    context.save();
+    context.globalCompositeOperation = "screen";
+    context.fillStyle = glow;
+    context.fillRect(
+      scatterX - radius,
+      scatterY - radius,
+      radius * 2,
+      radius * 2,
+    );
+    context.restore();
+  }
+
   function drawPrismRefraction(time, intensity) {
     const left = CALIPER_CENTER_X - 245;
     const right = CALIPER_CENTER_X + 245;
-    const lineColors = ["#88e9f4", "#f4d88f", "#e5a9dc"];
-    const effectStrength = Math.min(0.28, intensity * 0.48);
+    const isLevelThree = currentLevel === 3;
+    const lineColors = isLevelThree
+      ? ["#88e9f4", "#f4d88f", "#e5a9dc", "#b8c8ff"]
+      : ["#88e9f4", "#f4d88f", "#e5a9dc"];
+    const smoothIntensity = intensity * intensity * (3 - 2 * intensity);
+    const effectStrength = isLevelThree
+      ? Math.min(0.24, smoothIntensity * 0.38)
+      : Math.min(0.28, intensity * 0.48);
 
     context.save();
     context.beginPath();
@@ -2266,13 +2454,13 @@
     for (let index = 0; index < lineColors.length; index += 1) {
       context.globalAlpha = effectStrength * (index === 1 ? 0.85 : 0.58);
       context.strokeStyle = lineColors[index];
-      context.lineWidth = index === 1 ? 1.8 : 1.2;
+      context.lineWidth = index === 1 ? 1.8 : isLevelThree ? 1 : 1.2;
       context.beginPath();
       for (let x = left; x <= right; x += 16) {
         const wave =
           Math.sin((x - CALIPER_CENTER_X) * 0.026 + time * 4.2 + index) *
-          (1.5 + intensity * 3);
-        const y = 266 + index * 4 + wave;
+          (isLevelThree ? 1.2 + intensity * 2.2 : 1.5 + intensity * 3);
+        const y = 266 + index * (isLevelThree ? 3 : 4) + wave;
         if (x === left) {
           context.moveTo(x, y);
         } else {
@@ -2290,6 +2478,18 @@
     context.lineTo(CALIPER_CENTER_X + 38, 274);
     context.lineTo(CALIPER_CENTER_X + 96, 255);
     context.stroke();
+
+    if (isLevelThree) {
+      context.globalAlpha = effectStrength * 0.38;
+      context.strokeStyle = "#f0c8e8";
+      context.lineWidth = 1;
+      context.beginPath();
+      context.moveTo(left + 28, 246);
+      context.quadraticCurveTo(CALIPER_CENTER_X, 252, right - 24, 247);
+      context.moveTo(left + 42, 302);
+      context.quadraticCurveTo(CALIPER_CENTER_X, 296, right - 34, 301);
+      context.stroke();
+    }
     context.restore();
   }
 
@@ -2394,7 +2594,7 @@
     return angle;
   }
 
-  function drawLightReflection(time, beamAngle) {
+  function drawLightReflection(time, beamAngle, fogIntensity = 0) {
     const downwardAngle = Math.sin(beamAngle);
     if (downwardAngle <= 0.12) {
       return;
@@ -2406,24 +2606,35 @@
       return;
     }
 
+    const reflectionWidth =
+      currentLevel === 3 ? 38 + fogIntensity * 12 : 38;
+    const hazeGlow =
+      currentLevel === 3 ? Math.min(0.07, fogIntensity * 0.1) : 0;
     const reflection = context.createLinearGradient(
-      reflectionX - 38,
+      reflectionX - reflectionWidth,
       0,
-      reflectionX + 38,
+      reflectionX + reflectionWidth,
       0,
     );
     reflection.addColorStop(0, "rgb(255 206 103 / 0%)");
-    reflection.addColorStop(0.5, "rgb(255 210 119 / 18%)");
+    reflection.addColorStop(0.5, `rgb(255 210 119 / ${0.18 + hazeGlow})`);
     reflection.addColorStop(1, "rgb(255 206 103 / 0%)");
     context.fillStyle = reflection;
-    context.fillRect(reflectionX - 38, HORIZON_Y, 76, CANVAS_HEIGHT - HORIZON_Y);
+    context.fillRect(
+      reflectionX - reflectionWidth,
+      HORIZON_Y,
+      reflectionWidth * 2,
+      CANVAS_HEIGHT - HORIZON_Y,
+    );
 
     for (let index = 0; index < 15; index += 1) {
       const y = HORIZON_Y + 18 + index * 10;
       const shimmer = Math.sin(time * 3.2 + index * 1.7);
       const width = 7 + (shimmer + 1) * 8;
       const drift = Math.sin(time * 1.8 + index) * (5 + index);
-      context.fillStyle = `rgba(255, 219, 143, ${0.07 + (shimmer + 1) * 0.035})`;
+      const glimmerBoost =
+        currentLevel === 3 ? Math.min(0.035, fogIntensity * 0.05) : 0;
+      context.fillStyle = `rgba(255, 219, 143, ${0.07 + (shimmer + 1) * 0.035 + glimmerBoost})`;
       context.fillRect(reflectionX + drift - width / 2, y, width, 1.5);
     }
   }
@@ -2775,14 +2986,22 @@
     renderedJawOpeningMm = jawOpeningMm;
     fogStartTime = animationTime;
     lastFogMode = false;
+    lastFogSeverity = "clear";
     lastFogPercentBucket = -1;
     fogIndicator.hidden = false;
-    fogIndicator.classList.remove("is-foggy");
+    fogIndicator.classList.remove(
+      "is-clear",
+      "is-foggy",
+      "is-moderate",
+      "is-poor",
+    );
     fogStatus.textContent = "Visibility clear";
-    fogIntensityValue.textContent = "0%";
-    fogMeter.setAttribute("aria-valuenow", "0");
-    fogMeter.setAttribute("aria-valuetext", "0% fog intensity");
-    fogMeterFill.style.width = "0%";
+    fogIndicatorLabel.textContent = "Visibility";
+    fogMeter.setAttribute("aria-label", "Sea-fog visibility");
+    fogIntensityValue.textContent = "100%";
+    fogMeter.setAttribute("aria-valuenow", "100");
+    fogMeter.setAttribute("aria-valuetext", "100% visibility; full sight");
+    fogMeterFill.style.width = "100%";
     levelValue.textContent = `Level ${currentLevel} / 5`;
     missionName.textContent = "Sea Fog Mission";
     canvas.setAttribute(
@@ -2790,6 +3009,7 @@
       "Animated coastal lighthouse with Level 3 sea fog, prisms, and explorer",
     );
     trainingPanel.setAttribute("aria-label", "Level 3 Sea Fog Mission");
+    trainingPanel.classList.add("is-level-three");
     trainingEyebrow.textContent = "Level 3 Objective";
     trainingTitle.textContent = "Sea Fog Mission";
     trainingObjective.textContent =
@@ -2836,10 +3056,22 @@
     completedPolarityObjectives.clear();
     fogStartTime = animationTime;
     lastFogMode = false;
+    lastFogSeverity = "clear";
     lastFogPercentBucket = -1;
     fogIndicator.hidden = false;
-    fogIndicator.classList.remove("is-foggy");
+    fogIndicator.classList.remove(
+      "is-clear",
+      "is-foggy",
+      "is-moderate",
+      "is-poor",
+    );
     fogStatus.textContent = "Visibility clear";
+    fogIndicatorLabel.textContent = "Fog density";
+    fogMeter.setAttribute("aria-label", "Sea-fog intensity");
+    fogIntensityValue.textContent = "0%";
+    fogMeter.setAttribute("aria-valuenow", "0");
+    fogMeter.setAttribute("aria-valuetext", "0% fog intensity");
+    fogMeterFill.style.width = "0%";
     levelValue.textContent = `Level ${currentLevel} / 5`;
     missionName.textContent = "Polarity Challenge";
     caliperHelp.textContent =
@@ -2849,6 +3081,7 @@
       "Animated coastal lighthouse with Level 2 polarity blocks and explorer",
     );
     trainingPanel.setAttribute("aria-label", "Level 2 Polarity Challenge");
+    trainingPanel.classList.remove("is-level-three");
     trainingEyebrow.textContent = "Level 2 Objective";
     trainingTitle.textContent = "Polarity Challenge";
     trainingObjective.textContent =
@@ -2901,6 +3134,7 @@
     trainingFeedback.classList.remove("feedback-success", "feedback-error");
     measuredWidthDisplay.classList.remove("jaw-adjusted");
     trainingPanel.classList.remove("is-paused");
+    trainingPanel.classList.remove("is-level-three");
     trainingFeedback.textContent = "Adjust the jaws to the part width, then submit your measurement.";
     trainingPanel.hidden = false;
     polarityPanel.hidden = true;
@@ -2920,6 +3154,7 @@
       gameState = GAME_STATE.PAUSED;
       stopCountdown();
       clearMovementInputs();
+      pauseLevelThreeTransitions();
       trainingPanel.classList.add("is-paused");
       pauseAudio();
       setCaliperControlsEnabled(false);
@@ -2932,6 +3167,7 @@
     if (gameState === GAME_STATE.PAUSED) {
       gameState = GAME_STATE.PLAYING;
       trainingPanel.classList.remove("is-paused");
+      resumeLevelThreeTransitions();
       pauseButton.textContent = "Pause";
       setCaliperControlsEnabled(true);
       touchControls.hidden = false;
@@ -2939,6 +3175,30 @@
       startCountdown();
       activateAudio();
     }
+  }
+
+  function pauseLevelThreeTransitions() {
+    if (currentLevel !== 3) {
+      return;
+    }
+
+    pausedLevelThreeTransitions = [
+      ...fogIndicator.getAnimations(),
+      ...fogMeterFill.getAnimations(),
+      ...levelProgressBar.getAnimations(),
+    ].filter((animation) => animation.playState === "running");
+    for (const animation of pausedLevelThreeTransitions) {
+      animation.pause();
+    }
+  }
+
+  function resumeLevelThreeTransitions() {
+    for (const animation of pausedLevelThreeTransitions) {
+      if (animation.playState === "paused") {
+        animation.play();
+      }
+    }
+    pausedLevelThreeTransitions = [];
   }
 
   function toggleSound() {

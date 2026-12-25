@@ -112,7 +112,12 @@
             <p id="trainingEyebrow" class="training-eyebrow">Level 1 Objective</p>
             <h2 id="trainingTitle">Caliper Training</h2>
           </div>
-          <strong id="partCounter" class="part-counter">Part 1 of 3</strong>
+          <strong
+            id="partCounter"
+            class="part-counter"
+            aria-live="polite"
+            aria-atomic="true"
+          >Part 1 of 3</strong>
         </div>
         <p id="trainingObjective" class="training-objective">
           Measure all three beacon prisms within <strong>±0.5 mm</strong>.
@@ -123,7 +128,7 @@
         </div>
         <div id="fogIndicator" class="fog-indicator" hidden>
           <div class="fog-indicator-copy">
-            <span class="fog-indicator-label">Sea-fog visibility</span>
+            <span id="fogIndicatorLabel" class="fog-indicator-label">Sea-fog visibility</span>
             <strong id="fogStatus" role="status" aria-live="polite">Visibility clear</strong>
           </div>
           <strong id="fogIntensityValue" class="fog-intensity-value">0%</strong>
