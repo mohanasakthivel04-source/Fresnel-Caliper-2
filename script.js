@@ -4,6 +4,15 @@
   const canvas = document.getElementById("gameCanvas");
   const startButton = document.getElementById("startButton");
   const startScreen = document.getElementById("startScreen");
+  const pauseButton = document.getElementById("pauseButton");
+  const gameStatus = document.getElementById("gameStatus");
+  const levelValue = document.getElementById("levelValue");
+  const scoreValue = document.getElementById("scoreValue");
+  const timerValue = document.getElementById("timerValue");
+  const livesDisplay = document.getElementById("livesDisplay");
+  const progressPercent = document.getElementById("progressPercent");
+  const levelProgress = document.getElementById("levelProgress");
+  const levelProgressBar = document.getElementById("levelProgressBar");
   const loadingScreen = document.getElementById("loadingScreen");
   const loadingTrack = document.querySelector(".loading-track");
   const loadingProgress = document.getElementById("loadingProgress");
@@ -14,6 +23,15 @@
     !(canvas instanceof HTMLCanvasElement) ||
     !(startButton instanceof HTMLButtonElement) ||
     !(startScreen instanceof HTMLElement) ||
+    !(pauseButton instanceof HTMLButtonElement) ||
+    !(gameStatus instanceof HTMLElement) ||
+    !(levelValue instanceof HTMLElement) ||
+    !(scoreValue instanceof HTMLElement) ||
+    !(timerValue instanceof HTMLElement) ||
+    !(livesDisplay instanceof HTMLElement) ||
+    !(progressPercent instanceof HTMLElement) ||
+    !(levelProgress instanceof HTMLElement) ||
+    !(levelProgressBar instanceof HTMLElement) ||
     !(loadingScreen instanceof HTMLElement) ||
     !(loadingTrack instanceof HTMLElement) ||
     !(loadingProgress instanceof HTMLElement) ||
@@ -32,11 +50,90 @@
     LOADING: "loading",
     MENU: "menu",
     PLAYING: "playing",
+    PAUSED: "paused",
+    FINISHED: "finished",
   });
 
   let gameState = GAME_STATE.LOADING;
   let loadingValue = 0;
+  let currentLevel = 1;
+  let score = 0;
+  let remainingSeconds = 120;
+  let playerLives = 3;
+  let levelProgressPercent = 0;
   let loadingTimer;
+  let countdownTimer = null;
+
+  function renderTimer() {
+    const minutes = Math.floor(remainingSeconds / 60);
+    const seconds = remainingSeconds % 60;
+    const formattedTime = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+
+    timerValue.textContent = formattedTime;
+    timerValue.setAttribute("aria-label", `${minutes} minutes ${seconds} seconds remaining`);
+  }
+
+  function renderScore() {
+    scoreValue.textContent = String(score);
+  }
+
+  function updateLives(nextLives) {
+    playerLives = Math.max(0, Math.min(3, Math.floor(nextLives)));
+    livesDisplay.replaceChildren();
+    livesDisplay.setAttribute(
+      "aria-label",
+      `${playerLives} ${playerLives === 1 ? "life" : "lives"} remaining`,
+    );
+
+    for (let index = 0; index < playerLives; index += 1) {
+      const heart = document.createElement("span");
+      heart.className = "life-heart";
+      heart.setAttribute("aria-hidden", "true");
+      heart.textContent = "♥";
+      livesDisplay.append(heart);
+    }
+  }
+
+  function updateLevelProgress(percent) {
+    levelProgressPercent = Math.min(100, Math.max(0, percent));
+    levelProgressBar.style.width = `${levelProgressPercent}%`;
+    progressPercent.textContent = `${levelProgressPercent}%`;
+    levelProgress.setAttribute("aria-valuenow", String(levelProgressPercent));
+  }
+
+  function setGameStatus(message) {
+    gameStatus.textContent = message;
+  }
+
+  function stopCountdown() {
+    if (countdownTimer !== null) {
+      window.clearInterval(countdownTimer);
+      countdownTimer = null;
+    }
+  }
+
+  function startCountdown() {
+    if (gameState !== GAME_STATE.PLAYING || countdownTimer !== null) {
+      return;
+    }
+
+    countdownTimer = window.setInterval(() => {
+      if (gameState !== GAME_STATE.PLAYING) {
+        return;
+      }
+
+      remainingSeconds = Math.max(0, remainingSeconds - 1);
+      renderTimer();
+
+      if (remainingSeconds === 0) {
+        stopCountdown();
+        gameState = GAME_STATE.FINISHED;
+        pauseButton.hidden = true;
+        setGameStatus("Time is up!");
+        drawScene();
+      }
+    }, 1000);
+  }
 
   function drawScene() {
     const { width, height } = canvas;
@@ -62,7 +159,11 @@
     drawLighthouse();
 
     if (gameState === GAME_STATE.PLAYING) {
-      drawWelcomeMessage();
+      drawCanvasMessage("Game Started!");
+    } else if (gameState === GAME_STATE.PAUSED) {
+      drawCanvasMessage("Paused");
+    } else if (gameState === GAME_STATE.FINISHED) {
+      drawCanvasMessage("Time is up!");
     }
   }
 
@@ -106,12 +207,12 @@
     context.fill();
   }
 
-  function drawWelcomeMessage() {
+  function drawCanvasMessage(message) {
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.fillStyle = "#edc777";
     context.font = "600 42px Georgia, 'Times New Roman', serif";
-    context.fillText("Game Started!", canvas.width / 2, canvas.height / 2);
+    context.fillText(message, canvas.width / 2, canvas.height / 2);
   }
 
   function updateLoadingProgress() {
@@ -126,6 +227,7 @@
       loadingMessage.textContent = "The coast is ready.";
       loadingScreen.hidden = true;
       startButton.hidden = false;
+      setGameStatus("Ready to Measure?");
       drawScene();
     }
   }
@@ -138,10 +240,41 @@
     gameState = GAME_STATE.PLAYING;
     startButton.hidden = true;
     startScreen.hidden = true;
+    pauseButton.hidden = false;
+    pauseButton.textContent = "Pause";
+    setGameStatus("Mission in Progress");
     drawScene();
+    startCountdown();
+  }
+
+  function togglePause() {
+    if (gameState === GAME_STATE.PLAYING) {
+      gameState = GAME_STATE.PAUSED;
+      stopCountdown();
+      pauseButton.textContent = "Resume";
+      setGameStatus("Mission Paused");
+      drawScene();
+      return;
+    }
+
+    if (gameState === GAME_STATE.PAUSED) {
+      gameState = GAME_STATE.PLAYING;
+      pauseButton.textContent = "Pause";
+      setGameStatus("Mission in Progress");
+      drawScene();
+      startCountdown();
+    }
   }
 
   startButton.addEventListener("click", startGame);
+  pauseButton.addEventListener("click", togglePause);
+
+  levelValue.textContent = `Level ${currentLevel} / 5`;
+  renderScore();
+  renderTimer();
+  updateLives(playerLives);
+  updateLevelProgress(levelProgressPercent);
+  setGameStatus("Welcome, Lighthouse Explorer!");
 
   drawScene();
   loadingTimer = window.setInterval(updateLoadingProgress, 60);

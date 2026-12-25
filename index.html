@@ -14,10 +14,59 @@
   <body>
     <main class="game-shell">
       <header class="game-header">
-        <p class="eyebrow">A coastal canvas adventure</p>
-        <h1>Fresnel Caliper</h1>
-        <p class="subtitle">Find your bearing beneath the lighthouse beam.</p>
+        <div class="brand-lockup">
+          <p class="eyebrow">A coastal canvas adventure</p>
+          <h1>Fresnel Caliper</h1>
+          <p class="subtitle">Guided by the light. Made for the open sea.</p>
+        </div>
+        <div class="level-badge" aria-label="Current level">
+          <span class="hud-label">Current Level</span>
+          <strong id="levelValue">Level 1 / 5</strong>
+        </div>
       </header>
+
+      <section class="hud" aria-label="Game information">
+        <div class="hud-stats">
+          <article class="hud-card">
+            <span class="hud-label">Score</span>
+            <strong id="scoreValue" class="hud-value">0</strong>
+          </article>
+          <article class="hud-card">
+            <span class="hud-label">Time</span>
+            <strong id="timerValue" class="hud-value" aria-label="2 minutes remaining">02:00</strong>
+          </article>
+          <article class="hud-card">
+            <span class="hud-label">Lives</span>
+            <div id="livesDisplay" class="life-display" aria-label="3 lives remaining">
+              <span class="life-heart" aria-hidden="true">♥</span>
+              <span class="life-heart" aria-hidden="true">♥</span>
+              <span class="life-heart" aria-hidden="true">♥</span>
+            </div>
+          </article>
+          <article class="hud-card">
+            <span class="hud-label">Mission</span>
+            <strong class="hud-value hud-mission">Coastal Survey</strong>
+          </article>
+        </div>
+
+        <div class="progress-panel">
+          <div class="progress-heading">
+            <span class="hud-label">Level Progress</span>
+            <strong id="progressPercent">0%</strong>
+          </div>
+          <div
+            id="levelProgress"
+            class="level-progress"
+            role="progressbar"
+            aria-label="Level progress"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+          >
+            <span id="levelProgressBar" class="level-progress-bar"></span>
+          </div>
+        </div>
+      </section>
 
       <section class="game-container" aria-label="Fresnel Caliper game">
         <canvas
@@ -45,10 +94,19 @@
             <p id="loadingPercent" class="loading-percent">0%</p>
           </div>
 
-          <button id="startButton" class="start-button" type="button" hidden>
+          <button id="startButton" class="game-button start-button" type="button" hidden>
             Start Game
           </button>
         </div>
+      </section>
+
+      <section class="game-status-bar" aria-label="Game status and controls">
+        <p id="gameStatus" class="game-status" aria-live="polite">
+          Welcome, Lighthouse Explorer!
+        </p>
+        <button id="pauseButton" class="game-button pause-button" type="button" hidden>
+          Pause
+        </button>
       </section>
 
       <footer class="game-footer">
