@@ -117,6 +117,10 @@
         <p class="training-objective">
           Measure all three beacon prisms within <strong>±0.5 mm</strong>.
         </p>
+        <div class="part-identity">
+          <span>Incoming beacon prism</span>
+          <strong id="partShapeLabel">Fluted glass cylinder</strong>
+        </div>
         <div class="measurement-readouts" aria-live="polite">
           <div class="measurement-readout">
             <span>Target Part Width</span>
@@ -126,6 +130,19 @@
             <span>Current Measurement</span>
             <strong id="measuredWidth">13.5 mm</strong>
           </div>
+        </div>
+        <div
+          class="scale-legend"
+          role="img"
+          aria-label="Reference scale from zero to thirty millimeters, marked every five millimeters"
+        >
+          <span aria-hidden="true">0</span>
+          <span aria-hidden="true">5</span>
+          <span aria-hidden="true">10</span>
+          <span aria-hidden="true">15</span>
+          <span aria-hidden="true">20</span>
+          <span aria-hidden="true">25</span>
+          <span aria-hidden="true">30 mm</span>
         </div>
         <p class="caliper-help">
           Move: A/D or ←/→ · W/↑ close jaws · S/↓ open jaws · Enter submit
@@ -145,6 +162,28 @@
             Submit Measurement
           </button>
         </div>
+        <section
+          id="measurementResult"
+          class="measurement-result"
+          aria-live="polite"
+          hidden
+        >
+          <strong id="resultOutcome" class="result-outcome"></strong>
+          <dl class="result-readouts">
+            <div>
+              <dt>Target</dt>
+              <dd id="resultTarget">--</dd>
+            </div>
+            <div>
+              <dt>Measured</dt>
+              <dd id="resultMeasured">--</dd>
+            </div>
+            <div>
+              <dt>Tolerance</dt>
+              <dd id="resultTolerance">±0.5 mm</dd>
+            </div>
+          </dl>
+        </section>
         <p id="trainingFeedback" class="training-feedback" aria-live="polite">
           Adjust the jaws to the part width, then submit your measurement.
         </p>
@@ -189,5 +228,33 @@
         <span>Keep the light</span>
       </footer>
     </main>
+
+    <section
+      id="completionScreen"
+      class="completion-screen"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="completionTitle"
+      aria-describedby="continueMessage"
+      hidden
+    >
+      <div class="completion-card">
+        <p class="completion-eyebrow">Level 1 · Beacon-Prism Caliper</p>
+        <h2 id="completionTitle">Training Complete!</h2>
+        <p class="completion-copy">
+          Every prism measured true. The lighthouse keeper is proud of you.
+        </p>
+        <div class="final-score">
+          <span>Final Score</span>
+          <strong id="finalScore">0</strong>
+        </div>
+        <p id="continueMessage" class="continue-message">
+          More lighthouse missions are coming soon.
+        </p>
+        <button id="continueButton" class="game-button continue-button" type="button">
+          Continue
+        </button>
+      </div>
+    </section>
   </body>
 </html>

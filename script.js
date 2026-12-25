@@ -7,12 +7,22 @@
   const pauseButton = document.getElementById("pauseButton");
   const trainingPanel = document.getElementById("trainingPanel");
   const partCounter = document.getElementById("partCounter");
+  const partShapeLabel = document.getElementById("partShapeLabel");
   const targetWidthDisplay = document.getElementById("targetWidth");
   const measuredWidthDisplay = document.getElementById("measuredWidth");
   const trainingFeedback = document.getElementById("trainingFeedback");
+  const measurementResult = document.getElementById("measurementResult");
+  const resultOutcome = document.getElementById("resultOutcome");
+  const resultTarget = document.getElementById("resultTarget");
+  const resultMeasured = document.getElementById("resultMeasured");
+  const resultTolerance = document.getElementById("resultTolerance");
   const jawDecreaseButton = document.getElementById("jawDecrease");
   const jawIncreaseButton = document.getElementById("jawIncrease");
   const submitMeasurementButton = document.getElementById("submitMeasurement");
+  const completionScreen = document.getElementById("completionScreen");
+  const finalScoreDisplay = document.getElementById("finalScore");
+  const continueMessage = document.getElementById("continueMessage");
+  const continueButton = document.getElementById("continueButton");
   const touchControls = document.getElementById("touchControls");
   const movementButtons = Array.from(document.querySelectorAll(".move-button"));
   const gameStatus = document.getElementById("gameStatus");
@@ -36,12 +46,22 @@
     !(pauseButton instanceof HTMLButtonElement) ||
     !(trainingPanel instanceof HTMLElement) ||
     !(partCounter instanceof HTMLElement) ||
+    !(partShapeLabel instanceof HTMLElement) ||
     !(targetWidthDisplay instanceof HTMLElement) ||
     !(measuredWidthDisplay instanceof HTMLElement) ||
     !(trainingFeedback instanceof HTMLElement) ||
+    !(measurementResult instanceof HTMLElement) ||
+    !(resultOutcome instanceof HTMLElement) ||
+    !(resultTarget instanceof HTMLElement) ||
+    !(resultMeasured instanceof HTMLElement) ||
+    !(resultTolerance instanceof HTMLElement) ||
     !(jawDecreaseButton instanceof HTMLButtonElement) ||
     !(jawIncreaseButton instanceof HTMLButtonElement) ||
     !(submitMeasurementButton instanceof HTMLButtonElement) ||
+    !(completionScreen instanceof HTMLElement) ||
+    !(finalScoreDisplay instanceof HTMLElement) ||
+    !(continueMessage instanceof HTMLElement) ||
+    !(continueButton instanceof HTMLButtonElement) ||
     !(touchControls instanceof HTMLElement) ||
     movementButtons.length !== 2 ||
     movementButtons.some(
@@ -112,9 +132,9 @@
   const CALIPER_SCALE_START_X = CALIPER_CENTER_X - (CALIPER_MAX_WIDTH_MM * CALIPER_PIXELS_PER_MM) / 2;
   const CALIPER_SCALE_Y = 218;
   const trainingParts = [
-    { widthMm: 12, color: "#4b9da6" },
-    { widthMm: 18.5, color: "#65869a" },
-    { widthMm: 25, color: "#b17a54" },
+    { widthMm: 12, color: "#4b9da6", shape: "cylinder", label: "Fluted glass cylinder" },
+    { widthMm: 18.5, color: "#65869a", shape: "triangle", label: "Triangular prism" },
+    { widthMm: 25, color: "#b17a54", shape: "hexagon", label: "Hexagonal prism" },
   ];
   let currentPartIndex = 0;
   let jawOpeningMm = trainingParts[0].widthMm + 1.5;
@@ -253,14 +273,42 @@
     const part = getCurrentTrainingPart();
     if (!part) {
       partCounter.textContent = `${trainingParts.length} / ${trainingParts.length} complete`;
+      partShapeLabel.textContent = "Training complete";
       targetWidthDisplay.textContent = "Complete";
       measuredWidthDisplay.textContent = "--";
       return;
     }
 
     partCounter.textContent = `Part ${currentPartIndex + 1} of ${trainingParts.length}`;
+    partShapeLabel.textContent = part.label;
     targetWidthDisplay.textContent = `${part.widthMm.toFixed(1)} mm`;
     measuredWidthDisplay.textContent = `${jawOpeningMm.toFixed(1)} mm`;
+  }
+
+  function replayFeedbackAnimation(element, resultClass) {
+    element.classList.remove("feedback-success", "feedback-error");
+    void element.offsetWidth;
+    element.classList.add(resultClass);
+  }
+
+  function showMeasurementResult(part, measuredWidth, isAccurate) {
+    measurementResult.hidden = false;
+    resultOutcome.textContent = isAccurate ? "Measurement accepted" : "Outside tolerance";
+    resultTarget.textContent = `${part.widthMm.toFixed(1)} mm`;
+    resultMeasured.textContent = `${measuredWidth.toFixed(1)} mm`;
+    resultTolerance.textContent = `±${MEASUREMENT_TOLERANCE_MM.toFixed(1)} mm`;
+    replayFeedbackAnimation(
+      measurementResult,
+      isAccurate ? "feedback-success" : "feedback-error",
+    );
+  }
+
+  function setTrainingFeedback(message, isAccurate) {
+    trainingFeedback.textContent = message;
+    replayFeedbackAnimation(
+      trainingFeedback,
+      isAccurate ? "feedback-success" : "feedback-error",
+    );
   }
 
   function setCaliperControlsEnabled(enabled) {
@@ -293,7 +341,10 @@
     }
 
     const difference = Math.abs(jawOpeningMm - part.widthMm);
-    if (difference <= MEASUREMENT_TOLERANCE_MM) {
+    const isAccurate = difference <= MEASUREMENT_TOLERANCE_MM;
+    showMeasurementResult(part, jawOpeningMm, isAccurate);
+
+    if (isAccurate) {
       score += 100;
       renderScore();
       currentPartIndex += 1;
@@ -307,15 +358,24 @@
         touchControls.hidden = true;
         setCaliperControlsEnabled(false);
         renderTrainingReadouts();
-        trainingFeedback.textContent = "All three parts measured correctly. Level 1 complete!";
+        setTrainingFeedback("All three parts measured correctly. Level 1 complete!", true);
         setGameStatus("Level 1 Complete!");
+        finalScoreDisplay.textContent = String(score);
+        continueMessage.textContent = "More lighthouse missions are coming soon.";
+        continueButton.disabled = false;
+        continueButton.textContent = "Continue";
+        completionScreen.hidden = false;
+        continueButton.focus();
         return;
       }
 
       jawOpeningMm = getCurrentTrainingPart().widthMm + 1.5;
       partArrivalProgress = 0;
       renderTrainingReadouts();
-      trainingFeedback.textContent = `Correct! +100 points. Now measure part ${currentPartIndex + 1}.`;
+      setTrainingFeedback(
+        `Correct! +100 points. Now measure part ${currentPartIndex + 1}.`,
+        true,
+      );
       setGameStatus("Mission in Progress");
       return;
     }
@@ -328,15 +388,17 @@
       pauseButton.hidden = true;
       touchControls.hidden = true;
       setCaliperControlsEnabled(false);
-      trainingFeedback.textContent = "No lives remain. Training is over.";
+      setTrainingFeedback("No lives remain. Training is over.", false);
       setGameStatus("Training over - no lives remain.");
       return;
     }
 
     const differenceText = difference.toFixed(1);
-    trainingFeedback.textContent =
+    setTrainingFeedback(
       `Not within ±${MEASUREMENT_TOLERANCE_MM.toFixed(1)} mm. ` +
-      `${differenceText} mm off; one life lost. Adjust and try again.`;
+        `${differenceText} mm off; one life lost. Adjust and try again.`,
+      false,
+    );
     setGameStatus("Measurement needs adjustment");
   }
 
@@ -612,6 +674,15 @@
     const panelWidth = 620;
     const panelHeight = 210;
     const part = getCurrentTrainingPart();
+    const fontScale = CANVAS_WIDTH / Math.max(canvas.clientWidth, 1);
+    const fontSize = (size) => size * fontScale;
+    const compactLayout = canvas.clientWidth < 520;
+    const openingPixels = jawOpeningMm * CALIPER_PIXELS_PER_MM;
+    const leftJawX = CALIPER_CENTER_X - openingPixels / 2;
+    const rightJawX = CALIPER_CENTER_X + openingPixels / 2;
+    const aligned =
+      part !== null &&
+      Math.abs(jawOpeningMm - part.widthMm) <= MEASUREMENT_TOLERANCE_MM;
 
     context.save();
     context.beginPath();
@@ -639,13 +710,21 @@
     context.textAlign = "left";
     context.textBaseline = "middle";
     context.fillStyle = "#edc777";
-    context.font = "700 14px 'Segoe UI', Tahoma, sans-serif";
-    context.fillText("LEVEL 1  /  BEACON-PRISM CALIPER", panelX + 18, panelY + 22);
+    context.font = `700 ${fontSize(compactLayout ? 12 : 14)}px 'Segoe UI', Tahoma, sans-serif`;
+    context.fillText(
+      compactLayout ? "PRISM CALIPER" : "LEVEL 1  /  BEACON-PRISM CALIPER",
+      panelX + 18,
+      panelY + 22,
+    );
     context.textAlign = "right";
     context.fillStyle = "#c3d4d6";
-    context.font = "12px 'Segoe UI', Tahoma, sans-serif";
+    context.font = `${fontSize(compactLayout ? 10 : 12)}px 'Segoe UI', Tahoma, sans-serif`;
     context.fillText(
-      part ? `PART ${currentPartIndex + 1} OF ${trainingParts.length}` : "TRAINING COMPLETE",
+      part
+        ? compactLayout
+          ? `PART ${currentPartIndex + 1}/${trainingParts.length}`
+          : `PART ${currentPartIndex + 1} OF ${trainingParts.length}`
+        : "TRAINING COMPLETE",
       panelX + panelWidth - 18,
       panelY + 22,
     );
@@ -653,28 +732,50 @@
     if (!part) {
       context.textAlign = "center";
       context.fillStyle = "#f4e4bc";
-      context.font = "600 21px Georgia, 'Times New Roman', serif";
+      context.font = `600 ${fontSize(21)}px Georgia, 'Times New Roman', serif`;
       context.fillText("All training parts measured", CALIPER_CENTER_X, panelY + 112);
       context.restore();
       return;
     }
 
-    context.textAlign = "left";
     context.fillStyle = "#b8cbd1";
-    context.font = "12px 'Segoe UI', Tahoma, sans-serif";
-    context.fillText(`TARGET  ${part.widthMm.toFixed(1)} mm`, panelX + 20, panelY + 48);
-    context.textAlign = "right";
-    context.fillText(
-      `JAW OPENING  ${jawOpeningMm.toFixed(1)} mm`,
-      panelX + panelWidth - 20,
-      panelY + 48,
-    );
+    if (compactLayout) {
+      context.textAlign = "center";
+      context.font = `${fontSize(9.5)}px 'Segoe UI', Tahoma, sans-serif`;
+      context.fillText(
+        `TGT ${part.widthMm.toFixed(1)}  |  JAW ${jawOpeningMm.toFixed(1)} mm`,
+        CALIPER_CENTER_X,
+        panelY + 55,
+      );
+    } else {
+      context.textAlign = "left";
+      context.font = `${fontSize(12)}px 'Segoe UI', Tahoma, sans-serif`;
+      context.fillText(`TARGET  ${part.widthMm.toFixed(1)} mm`, panelX + 20, panelY + 48);
+      context.textAlign = "right";
+      context.fillText(
+        `JAW OPENING  ${jawOpeningMm.toFixed(1)} mm`,
+        panelX + panelWidth - 20,
+        panelY + 48,
+      );
+    }
 
     const scaleWidth = CALIPER_MAX_WIDTH_MM * CALIPER_PIXELS_PER_MM;
-    context.fillStyle = "#284b60";
-    context.fillRect(CALIPER_SCALE_START_X, CALIPER_SCALE_Y - 2, scaleWidth, 7);
-    context.fillStyle = "#79a8b5";
-    context.fillRect(CALIPER_SCALE_START_X, CALIPER_SCALE_Y - 2, scaleWidth, 1);
+    const railGradient = context.createLinearGradient(
+      0,
+      CALIPER_SCALE_Y - 4,
+      0,
+      CALIPER_SCALE_Y + 7,
+    );
+    railGradient.addColorStop(0, "#657982");
+    railGradient.addColorStop(0.22, "#e6ece1");
+    railGradient.addColorStop(0.48, "#84979a");
+    railGradient.addColorStop(0.72, "#d9e0d7");
+    railGradient.addColorStop(1, "#53666f");
+    context.fillStyle = railGradient;
+    context.fillRect(CALIPER_SCALE_START_X, CALIPER_SCALE_Y - 4, scaleWidth, 11);
+    context.strokeStyle = "#344b58";
+    context.lineWidth = 1;
+    context.strokeRect(CALIPER_SCALE_START_X, CALIPER_SCALE_Y - 4, scaleWidth, 11);
 
     for (let halfMillimeter = 0; halfMillimeter <= 60; halfMillimeter += 1) {
       const x = CALIPER_SCALE_START_X + halfMillimeter * (CALIPER_PIXELS_PER_MM / 2);
@@ -683,74 +784,222 @@
       const tickLength = isFiveMillimeterMark ? 15 : isWholeMillimeterMark ? 10 : 6;
 
       context.beginPath();
-      context.moveTo(x, CALIPER_SCALE_Y - tickLength);
-      context.lineTo(x, CALIPER_SCALE_Y + 5);
-      context.strokeStyle = isFiveMillimeterMark ? "#f1d99e" : "#94b6bd";
+      context.moveTo(x, CALIPER_SCALE_Y - tickLength - 4);
+      context.lineTo(x, CALIPER_SCALE_Y + 7);
+      context.strokeStyle = isFiveMillimeterMark ? "#344957" : "#526870";
       context.lineWidth = isFiveMillimeterMark ? 1.5 : 1;
       context.stroke();
 
       if (isFiveMillimeterMark) {
         context.textAlign = "center";
         context.textBaseline = "top";
-        context.fillStyle = "#a9c0c7";
-        context.font = "10px 'Segoe UI', Tahoma, sans-serif";
+        context.fillStyle = "#d7e2de";
+        context.font = `${fontSize(compactLayout ? 9 : 11)}px 'Segoe UI', Tahoma, sans-serif`;
         context.fillText(String(halfMillimeter / 2), x, CALIPER_SCALE_Y + 9);
       }
     }
 
+    const vernierWidth = rightJawX - leftJawX;
+    const vernierGradient = context.createLinearGradient(
+      0,
+      CALIPER_SCALE_Y + 22,
+      0,
+      CALIPER_SCALE_Y + 31,
+    );
+    vernierGradient.addColorStop(0, "#dce5dd");
+    vernierGradient.addColorStop(0.5, "#71878e");
+    vernierGradient.addColorStop(1, "#d2ded8");
+    context.fillStyle = vernierGradient;
+    context.fillRect(leftJawX, CALIPER_SCALE_Y + 22, vernierWidth, 8);
+    context.strokeStyle = "#c6d4ce";
+    context.lineWidth = 1;
+    context.strokeRect(leftJawX, CALIPER_SCALE_Y + 22, vernierWidth, 8);
+    for (let division = 0; division <= 10; division += 1) {
+      const x = leftJawX + (vernierWidth * division) / 10;
+      context.beginPath();
+      context.moveTo(x, CALIPER_SCALE_Y + 23);
+      context.lineTo(x, CALIPER_SCALE_Y + (division % 5 === 0 ? 30 : 27));
+      context.strokeStyle = "#263d49";
+      context.stroke();
+    }
+
     const partWidthPixels = part.widthMm * CALIPER_PIXELS_PER_MM;
     const arrivalEase = 1 - Math.pow(1 - partArrivalProgress, 3);
-    const arrivalOffset = -CANVAS_WIDTH * 0.2 * (1 - arrivalEase);
+    const arrivalOffset = -CANVAS_WIDTH * 0.11 * (1 - arrivalEase);
     const partLeft = CALIPER_CENTER_X - partWidthPixels / 2 + arrivalOffset;
-    const partY = 264;
-    const partHeight = 29;
-    context.fillStyle = part.color;
-    context.fillRect(partLeft, partY, partWidthPixels, partHeight);
-    context.fillStyle = "rgb(230 245 238 / 34%)";
-    context.fillRect(partLeft + 2, partY + 2, Math.max(0, partWidthPixels - 4), 3);
-    context.strokeStyle = "#c2e0dc";
-    context.lineWidth = 1.5;
-    context.strokeRect(partLeft, partY, partWidthPixels, partHeight);
+    const partY = 266;
+    const partHeight = 28;
+    drawPrism(part, partLeft, partY, partWidthPixels, partHeight, fontSize, compactLayout);
+    drawMeasurementIndicator(leftJawX, rightJawX, aligned, fontSize, compactLayout);
+    drawCaliperJaw(leftJawX, "left", aligned);
+    drawCaliperJaw(rightJawX, "right", aligned);
 
-    const openingPixels = jawOpeningMm * CALIPER_PIXELS_PER_MM;
-    const leftJawX = CALIPER_CENTER_X - openingPixels / 2;
-    const rightJawX = CALIPER_CENTER_X + openingPixels / 2;
-    drawCaliperJaw(leftJawX, "left");
-    drawCaliperJaw(rightJawX, "right");
-
-    context.textAlign = "left";
+    context.textAlign = "center";
     context.textBaseline = "middle";
-    context.fillStyle = "#9db7bd";
-    context.font = "11px 'Segoe UI', Tahoma, sans-serif";
-    context.fillText("VERNIER SCALE  ·  mm", panelX + 18, panelY + panelHeight - 17);
+    context.fillStyle = "#e5d7b1";
+    context.font = `600 ${fontSize(compactLayout ? 8.5 : 11)}px 'Segoe UI', Tahoma, sans-serif`;
+    context.fillText(part.label.toUpperCase(), CALIPER_CENTER_X, partY + partHeight + 13);
+
+    if (!compactLayout) {
+      context.textAlign = "left";
+      context.textBaseline = "middle";
+      context.fillStyle = "#9db7bd";
+      context.font = `${fontSize(10)}px 'Segoe UI', Tahoma, sans-serif`;
+      context.fillText("VERNIER SCALE  ·  mm", panelX + 18, panelY + panelHeight - 17);
+    }
     context.restore();
   }
 
-  function drawCaliperJaw(x, side) {
-    const color = side === "left" ? "#7ad5df" : "#edc777";
-    const tipDirection = side === "left" ? 1 : -1;
+  function drawPrism(part, x, y, width, height, fontSize, compactLayout) {
+    const bevel = context.createLinearGradient(0, y, 0, y + height);
+    bevel.addColorStop(0, "#e7f3e5");
+    bevel.addColorStop(0.2, part.color);
+    bevel.addColorStop(0.78, part.color);
+    bevel.addColorStop(1, "#233e4c");
 
     context.save();
-    context.strokeStyle = color;
-    context.fillStyle = color;
-    context.lineWidth = 5;
-    context.lineCap = "round";
-    context.shadowColor = color;
-    context.shadowBlur = 8;
-
     context.beginPath();
-    context.moveTo(x, CALIPER_SCALE_Y - 4);
-    context.lineTo(x, 291);
-    context.lineTo(x + tipDirection * 9, 291);
+    if (part.shape === "cylinder") {
+      const radius = height / 2;
+      context.moveTo(x + radius, y);
+      context.lineTo(x + width - radius, y);
+      context.quadraticCurveTo(x + width, y, x + width, y + radius);
+      context.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      context.lineTo(x + radius, y + height);
+      context.quadraticCurveTo(x, y + height, x, y + radius);
+      context.quadraticCurveTo(x, y, x + radius, y);
+    } else if (part.shape === "triangle") {
+      context.moveTo(x + width * 0.5, y);
+      context.lineTo(x + width, y + height);
+      context.lineTo(x, y + height);
+    } else {
+      context.moveTo(x + width * 0.14, y);
+      context.lineTo(x + width * 0.86, y);
+      context.lineTo(x + width, y + height * 0.5);
+      context.lineTo(x + width * 0.86, y + height);
+      context.lineTo(x + width * 0.14, y + height);
+      context.lineTo(x, y + height * 0.5);
+    }
+    context.closePath();
+    context.shadowColor = part.color;
+    context.shadowBlur = partArrivalProgress < 1 ? 10 : 5;
+    context.fillStyle = bevel;
+    context.fill();
+    context.shadowBlur = 0;
+    context.strokeStyle = "#d8ece4";
+    context.lineWidth = 1.5;
     context.stroke();
 
     context.beginPath();
-    context.arc(x, CALIPER_SCALE_Y - 2, 6, 0, Math.PI * 2);
+    if (part.shape === "cylinder") {
+      context.ellipse(x + 8, y + height / 2, 4, height / 2 - 2, 0, 0, Math.PI * 2);
+      context.ellipse(
+        x + width - 8,
+        y + height / 2,
+        4,
+        height / 2 - 2,
+        0,
+        0,
+        Math.PI * 2,
+      );
+    } else if (part.shape === "triangle") {
+      context.moveTo(x + width * 0.5, y + 3);
+      context.lineTo(x + width * 0.5, y + height - 2);
+    } else {
+      context.moveTo(x + width * 0.14, y + 2);
+      context.lineTo(x + width * 0.14, y + height - 2);
+      context.moveTo(x + width * 0.86, y + 2);
+      context.lineTo(x + width * 0.86, y + height - 2);
+    }
+    context.strokeStyle = "rgb(240 248 233 / 55%)";
+    context.lineWidth = 1.25;
+    context.stroke();
+
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillStyle = "#f8f3dd";
+    context.shadowColor = "rgb(4 20 34 / 85%)";
+    context.shadowBlur = 4;
+    context.font = `700 ${fontSize(compactLayout ? 9 : 12)}px 'Segoe UI', Tahoma, sans-serif`;
+    context.fillText(`${part.widthMm.toFixed(1)} mm`, x + width / 2, y + height / 2);
+    context.restore();
+  }
+
+  function drawMeasurementIndicator(leftX, rightX, aligned, fontSize, compactLayout) {
+    const indicatorY = 253;
+    const color = aligned ? "#91f0c8" : "#7ccbd2";
+    context.save();
+    context.strokeStyle = color;
+    context.fillStyle = color;
+    context.lineWidth = 1.75;
+    context.shadowColor = color;
+    context.shadowBlur = aligned ? 12 : 4;
+    context.beginPath();
+    context.moveTo(leftX, indicatorY + 7);
+    context.lineTo(leftX, indicatorY);
+    context.lineTo(rightX, indicatorY);
+    context.lineTo(rightX, indicatorY + 7);
+    context.stroke();
+    context.textAlign = "center";
+    context.textBaseline = "bottom";
+    context.font = `700 ${fontSize(compactLayout ? 8.5 : 11)}px 'Segoe UI', Tahoma, sans-serif`;
+    context.fillText(
+      aligned ? "ALIGNED" : `${jawOpeningMm.toFixed(1)} mm`,
+      (leftX + rightX) / 2,
+      indicatorY - 3,
+    );
+    context.restore();
+  }
+
+  function drawCaliperJaw(x, side, aligned) {
+    const color = aligned ? "#f4d88f" : "#b9e0df";
+    const tipDirection = side === "left" ? 1 : -1;
+    const metalGradient = context.createLinearGradient(x - 7, 0, x + 7, 0);
+    metalGradient.addColorStop(0, "#536872");
+    metalGradient.addColorStop(0.22, "#dce7e2");
+    metalGradient.addColorStop(0.5, "#f3f3e5");
+    metalGradient.addColorStop(0.78, "#93a8a9");
+    metalGradient.addColorStop(1, "#405963");
+
+    context.save();
+    context.strokeStyle = aligned ? "#fff0b7" : "#3b5967";
+    context.fillStyle = metalGradient;
+    context.lineWidth = 1.25;
+    context.shadowColor = color;
+    context.shadowBlur = aligned ? 16 : 5;
+
+    context.beginPath();
+    context.moveTo(x - 6, CALIPER_SCALE_Y - 8);
+    context.lineTo(x + 6, CALIPER_SCALE_Y - 8);
+    context.lineTo(x + 6, 290);
+    context.lineTo(x + tipDirection * 17, 290);
+    context.lineTo(x + tipDirection * 17, 297);
+    context.lineTo(x - 6, 297);
+    context.stroke();
     context.fill();
+
+    context.beginPath();
+    context.arc(x, CALIPER_SCALE_Y - 2, 6, 0, Math.PI * 2);
+    context.fillStyle = metalGradient;
+    context.fill();
+
     context.shadowBlur = 0;
     context.beginPath();
-    context.arc(x, 291, 3, 0, Math.PI * 2);
+    context.arc(x, CALIPER_SCALE_Y - 2, 2, 0, Math.PI * 2);
+    context.fillStyle = aligned ? "#a77b35" : "#536872";
     context.fill();
+
+    context.beginPath();
+    context.arc(x, 278, 2.4, 0, Math.PI * 2);
+    context.fillStyle = "#52666e";
+    context.fill();
+
+    context.beginPath();
+    context.moveTo(x + tipDirection * 2, CALIPER_SCALE_Y + 8);
+    context.lineTo(x + tipDirection * 2, 283);
+    context.strokeStyle = "rgb(255 255 255 / 62%)";
+    context.lineWidth = 1;
+    context.stroke();
     context.restore();
   }
 
@@ -1279,6 +1528,9 @@
     updateLevelProgress(0);
     renderTrainingReadouts();
     setCaliperControlsEnabled(true);
+    measurementResult.hidden = true;
+    measurementResult.classList.remove("feedback-success", "feedback-error");
+    trainingFeedback.classList.remove("feedback-success", "feedback-error");
     trainingFeedback.textContent = "Adjust the jaws to the part width, then submit your measurement.";
     trainingPanel.hidden = false;
     startButton.hidden = true;
@@ -1334,6 +1586,14 @@
   submitMeasurementButton.addEventListener("click", submitMeasurement);
   startButton.addEventListener("click", startGame);
   pauseButton.addEventListener("click", togglePause);
+  continueButton.addEventListener("click", () => {
+    if (gameState !== GAME_STATE.LEVEL_COMPLETE) {
+      return;
+    }
+
+    continueMessage.textContent = "Level 2 will be available in a future phase.";
+    continueButton.disabled = true;
+  });
 
   levelValue.textContent = `Level ${currentLevel} / 5`;
   renderScore();
