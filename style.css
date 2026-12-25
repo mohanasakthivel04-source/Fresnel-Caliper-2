@@ -202,6 +202,11 @@ h1 {
   box-shadow: 0 0 14px rgb(145 240 200 / 48%);
 }
 
+.level-progress.is-level-five .level-progress-bar {
+  background: linear-gradient(90deg, #6bd3ce, #f0d27f, #fff1b8);
+  box-shadow: 0 0 18px rgb(255 220 132 / 58%);
+}
+
 .game-container {
   overflow: hidden;
   border: 1px solid rgb(237 199 119 / 55%);
@@ -347,6 +352,42 @@ h1 {
     rgb(4 21 34 / 72%);
 }
 
+.training-panel.is-level-five {
+  border-color: rgb(255 221 137 / 76%);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(255 218 132 / 15%), transparent 60%),
+    linear-gradient(145deg, rgb(17 54 73 / 98%), rgb(7 29 47 / 99%));
+  box-shadow: 0 14px 38px rgb(0 0 0 / 24%), 0 0 22px rgb(237 199 119 / 9%);
+}
+
+.training-panel.is-level-five .part-counter {
+  border-color: rgb(255 220 132 / 68%);
+  background: linear-gradient(120deg, rgb(237 199 119 / 15%), rgb(83 155 162 / 13%));
+  color: #fff0b7;
+  box-shadow: inset 0 0 14px rgb(255 220 132 / 10%);
+}
+
+.training-panel.is-level-five .part-identity {
+  border-left-color: #ffe39b;
+  background: linear-gradient(90deg, rgb(237 199 119 / 12%), rgb(4 21 34 / 55%) 48%);
+}
+
+.training-panel.is-level-five .part-identity strong,
+.training-panel.is-level-five .training-objective strong {
+  color: #ffe7a7;
+}
+
+.training-panel.is-level-five .polarity-tray {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.training-panel.is-level-five .measurement-readout {
+  border-color: rgb(255 220 132 / 32%);
+  background:
+    linear-gradient(115deg, rgb(255 220 132 / 7%), transparent 58%),
+    rgb(4 21 34 / 74%);
+}
+
 .polarity-panel {
   position: relative;
   overflow: hidden;
@@ -362,6 +403,14 @@ h1 {
     linear-gradient(130deg, rgb(255 255 255 / 3%), transparent 42%),
     rgb(4 21 34 / 58%);
   box-shadow: inset 0 1px rgb(255 255 255 / 5%);
+}
+
+.training-panel.is-level-five #polarityPanel {
+  border-color: rgb(255 220 132 / 44%);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(255 220 132 / 8%), transparent 68%),
+    rgb(4 21 34 / 64%);
+  box-shadow: inset 0 1px rgb(255 255 255 / 6%), 0 0 20px rgb(255 220 132 / 5%);
 }
 
 #polarityPanel[data-assembly="1"] {
@@ -776,6 +825,16 @@ h1 {
 
 .polarity-block-button.is-required:not(.is-connected) {
   border-bottom-color: var(--assembly-accent, var(--gold));
+}
+
+.polarity-block-button.is-decoy:not(.is-connected) {
+  border-style: dashed;
+  border-color: rgb(139 162 170 / 42%);
+  background-image: linear-gradient(135deg, rgb(142 160 168 / 5%), transparent 65%);
+}
+
+.training-panel.is-level-five .polarity-block-button.is-decoy .polarity-block-state {
+  color: #a6b7bc;
 }
 
 .polarity-block-state {
@@ -1381,6 +1440,108 @@ h1 {
   border-color: rgb(145 240 200 / 46%);
 }
 
+.level-five-intro-card {
+  border-color: rgb(255 220 132 / 76%);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(255 220 132 / 17%), transparent 64%),
+    linear-gradient(145deg, #173d50, #071c30 76%);
+}
+
+.completion-screen.is-final-victory .completion-card {
+  border-color: rgb(255 231 163 / 90%);
+  background:
+    radial-gradient(ellipse at 50% 12%, rgb(255 219 125 / 26%), transparent 48%),
+    radial-gradient(ellipse at 50% 100%, rgb(87 196 188 / 16%), transparent 56%),
+    linear-gradient(145deg, #19445a, #071c30 76%);
+  box-shadow:
+    0 28px 90px rgb(0 0 0 / 54%),
+    0 0 44px rgb(255 215 122 / 20%),
+    inset 0 1px rgb(255 255 255 / 12%);
+}
+
+.completion-screen.is-final-victory .completion-card h2 {
+  color: #fff1bb;
+  text-shadow: 0 0 24px rgb(255 222 134 / 42%);
+}
+
+.completion-screen.is-final-victory .final-score {
+  border-color: rgb(255 225 151 / 66%);
+}
+
+.completion-screen.is-final-victory .completion-progress {
+  border-color: rgb(255 225 151 / 56%);
+}
+
+.beacon-activation {
+  position: relative;
+  width: 108px;
+  height: 82px;
+  margin: 6px auto 16px;
+  display: grid;
+  place-items: center;
+  color: #fff1b8;
+  isolation: isolate;
+}
+
+.beacon-activation[hidden] {
+  display: none;
+}
+
+.beacon-activation::before,
+.beacon-activation::after {
+  position: absolute;
+  z-index: -1;
+  content: "";
+  inset: 0;
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.beacon-activation::before {
+  border: 1px solid rgb(255 232 161 / 84%);
+  box-shadow: 0 0 24px rgb(255 221 132 / 52%), inset 0 0 22px rgb(255 221 132 / 28%);
+}
+
+.beacon-activation::after {
+  background: conic-gradient(
+    from -45deg,
+    transparent 0deg 145deg,
+    rgb(255 229 146 / 0%) 155deg,
+    rgb(255 229 146 / 58%) 178deg,
+    rgb(255 229 146 / 0%) 203deg,
+    transparent 220deg 360deg
+  );
+  filter: blur(3px);
+}
+
+.beacon-activation-core {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgb(255 239 183 / 92%);
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff6c8 0%, #edc777 28%, #b78042 70%, #174258 100%);
+  box-shadow: 0 0 0 8px rgb(255 218 126 / 10%), 0 0 30px rgb(255 226 139 / 82%);
+  color: #123348;
+  font-size: 1.4rem;
+  opacity: 0;
+  transform: scale(0.35);
+}
+
+.beacon-activation.is-activating::before {
+  animation: beacon-pulse 2.8s ease-out infinite;
+}
+
+.beacon-activation.is-activating::after {
+  animation: beacon-sweep 5s linear infinite;
+}
+
+.beacon-activation.is-activating .beacon-activation-core {
+  animation: beacon-ignite 850ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards,
+    beacon-core-glow 2.4s 850ms ease-in-out infinite;
+}
+
 .mission-objectives {
   max-width: 400px;
   margin: 0 auto 20px;
@@ -1681,6 +1842,69 @@ h1 {
   }
 }
 
+@keyframes beacon-pulse {
+  0% {
+    opacity: 0;
+    transform: scale(0.25);
+  }
+
+  18% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes beacon-sweep {
+  from {
+    opacity: 0.25;
+    transform: rotate(0deg);
+  }
+
+  50% {
+    opacity: 0.9;
+  }
+
+  to {
+    opacity: 0.25;
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes beacon-ignite {
+  0% {
+    opacity: 0;
+    transform: scale(0.35);
+    filter: brightness(0.55);
+  }
+
+  72% {
+    opacity: 1;
+    transform: scale(1.2);
+    filter: brightness(1.5);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes beacon-core-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 8px rgb(255 218 126 / 10%), 0 0 30px rgb(255 226 139 / 82%);
+  }
+
+  50% {
+    box-shadow: 0 0 0 15px rgb(255 218 126 / 5%), 0 0 42px rgb(255 239 183 / 100%);
+  }
+}
+
 @keyframes jaw-adjust {
   0% {
     color: #fff2ce;
@@ -1890,11 +2114,19 @@ h1 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .training-panel.is-level-five .polarity-tray {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .assembly-requirements {
     grid-template-columns: 1fr;
   }
 
   .training-panel.is-level-four .polarity-block-button {
+    min-height: 108px;
+  }
+
+  .training-panel.is-level-five .polarity-block-button {
     min-height: 108px;
   }
 

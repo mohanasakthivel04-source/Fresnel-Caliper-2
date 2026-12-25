@@ -359,6 +359,33 @@
     </section>
 
     <section
+      id="levelFiveIntroScreen"
+      class="completion-screen"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="levelFiveIntroTitle"
+      aria-describedby="levelFiveIntroCopy"
+      hidden
+    >
+      <div class="completion-card level-intro-card level-five-intro-card">
+        <p class="completion-eyebrow">Level 5 · Final Lighthouse Challenge</p>
+        <h2 id="levelFiveIntroTitle">Final Lighthouse Challenge</h2>
+        <p id="levelFiveIntroCopy" class="completion-copy">
+          Complete six increasingly precise prism bridges through shifting sea fog.
+          The beacon will activate when every measured opposite-polarity pair is stable.
+        </p>
+        <ul class="mission-objectives">
+          <li>Measure both named prisms in each assembly to its exact tolerance.</li>
+          <li>Connect only the marked positive and negative partners.</li>
+          <li>Use the visibility meter; fog never changes a target measurement.</li>
+        </ul>
+        <button id="beginLevelFiveButton" class="game-button continue-button" type="button">
+          Begin Final Challenge
+        </button>
+      </div>
+    </section>
+
+    <section
       id="completionScreen"
       class="completion-screen"
       role="dialog"
@@ -373,6 +400,9 @@
         <p id="completionCopy" class="completion-copy">
           Every prism measured true. The lighthouse keeper is proud of you.
         </p>
+        <div id="beaconActivation" class="beacon-activation" aria-hidden="true" hidden>
+          <span class="beacon-activation-core">✦</span>
+        </div>
         <div class="final-score">
           <span>Final Score</span>
           <strong id="finalScore">0</strong>
